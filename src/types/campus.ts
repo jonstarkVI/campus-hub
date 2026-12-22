@@ -45,19 +45,16 @@ export interface VisibilityConfig {
 
 export type ScopeType = 'universal' | 'hostel' | 'department';
 export type DeptSection = 'general' | 'core' | 'elective';
+export type GroupKind = 'chat' | 'broadcast' | 'forum' | 'files';
 
-export interface Folder {
-  id: string;
-  name: string;
-  scope: ScopeType;
-  parentId: string | null;
-  deptSection?: DeptSection;
-  visibility: VisibilityConfig;
-  createdAt: string;
-  createdBy: string;
+export interface GroupSettings {
+  adminsOnly?: boolean;
+  slowModeSeconds?: number;
+  approveNewMembers?: boolean;
+  archived?: boolean;
 }
 
-export interface Group {
+export interface Folder {
   id: string;
   name: string;
   description?: string;
@@ -65,8 +62,77 @@ export interface Group {
   parentId: string | null;
   deptSection?: DeptSection;
   visibility: VisibilityConfig;
+  settings?: GroupSettings;
   createdAt: string;
   createdBy: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  kind?: GroupKind;
+  description?: string;
+  scope: ScopeType;
+  parentId: string | null;
+  deptSection?: DeptSection;
+  visibility: VisibilityConfig;
+  settings?: GroupSettings;
+  createdAt: string;
+  createdBy: string;
+}
+
+export type AttachmentType =
+  | 'image'
+  | 'video'
+  | 'document'
+  | 'voice'
+  | 'video_note'
+  | 'poll'
+  | 'event'
+  | 'location'
+  | 'contact'
+  | 'gif'
+  | 'sticker';
+
+export interface PollOption {
+  id: string;
+  text: string;
+  voterIds: string[];
+}
+
+export interface ChatAttachment {
+  type: AttachmentType;
+  url?: string;
+  name?: string;
+  sizeLabel?: string;
+  hd?: boolean;
+  durationSec?: number;
+  // Poll
+  question?: string;
+  options?: PollOption[];
+  multiChoice?: boolean;
+  anonymous?: boolean;
+  // Event
+  title?: string;
+  startsAt?: string;
+  venue?: string;
+  rsvps?: Record<string, 'going' | 'maybe' | 'cant_go'>;
+  // Location
+  lat?: number;
+  lng?: number;
+  label?: string;
+  isLive?: boolean;
+  // Contact
+  contactName?: string;
+  contactEmail?: string;
+}
+
+export interface QuotedRef {
+  messageId: string;
+  senderName: string;
+  snippet: string;
+  fromGroupId?: string;
+  fromGroupName?: string;
 }
 
 export interface Message {
@@ -78,13 +144,47 @@ export interface Message {
   createdAt: string;
   editedAt?: string;
   replyToId?: string;
+  quoted?: QuotedRef;
   pinned?: boolean;
+  pinExpiresAt?: string | null;
+  attachment?: ChatAttachment;
+  viewOnce?: boolean;
+  viewedBy?: string[];
+  reactions?: Record<string, string[]>;
+  starredBy?: string[];
+  deletedFor?: string[];
+  deletedForEveryone?: boolean;
+  forwarded?: boolean;
+  readBy?: string[];
+  deliveredTo?: string[];
 }
 
 export interface DirectMessageThread {
   id: string;
   participantIds: [string, string];
   updatedAt: string;
+  pinned?: boolean;
+  muted?: boolean;
+  archived?: boolean;
+  isFavourite?: boolean;
+  unread?: boolean;
+  lockPin?: string | null;
+}
+
+export type DisappearingTimer = 'off' | '24h' | '7d' | '90d';
+
+export interface PrivacySettings {
+  readReceipts: boolean;
+  lastSeen: 'everyone' | 'campus' | 'nobody';
+  defaultDisappearingTimer: DisappearingTimer;
+  blockedUserIds: string[];
+}
+
+export interface RoomPreferences {
+  wallpaper?: string;
+  disappearingTimer?: DisappearingTimer;
+  lockPin?: string | null;
+  draft?: string;
 }
 
 export interface AdminQuery {
@@ -122,6 +222,26 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export interface BannedUserEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  reason: string;
+  bannedBy: string;
+  createdAt: string;
+}
+
+export interface JoinRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  groupId: string;
+  groupName: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+}
+
 export interface CampusStoreState {
   users: User[];
   currentUser: User | null;
@@ -133,8 +253,12 @@ export interface CampusStoreState {
   dms: DirectMessageThread[];
   queries: AdminQuery[];
   moderationQueue: ModerationItem[];
+  bannedUsers: BannedUserEntry[];
+  joinRequests: JoinRequest[];
   auditLogs: AuditLogEntry[];
   pinsByUser: Record<string, string[]>;
   recentlyViewedByUser: Record<string, string[]>;
   visitCountsByUser: Record<string, Record<string, number>>;
+  privacyByUser?: Record<string, PrivacySettings>;
+  roomPrefsByUser?: Record<string, Record<string, RoomPreferences>>;
 }
