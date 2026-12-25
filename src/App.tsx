@@ -24,6 +24,7 @@ import { AuthGate } from './components/AuthGate';
 import { IconRail, type ShellSection } from './components/IconRail';
 import { ChatListPane } from './components/ChatListPane';
 import { SpacesPane } from './components/SpacesPane';
+import { AdminSpacesBentoView } from './components/AdminSpacesBentoView';
 import { ManageGroupsView } from './components/ManageGroupsView';
 import { AdminConsoleView } from './components/AdminConsoleView';
 import {
@@ -504,6 +505,19 @@ export function App() {
     if (mainView.type === 'dm') {
       return renderChatRoom(mainView.dmId);
     }
+    if (mainView.type === 'empty' && isAdmin && shellTab === 'spaces') {
+      return (
+        <AdminSpacesBentoView
+          departments={store.departments}
+          hostelBlocks={store.hostelBlocks}
+          folders={store.folders}
+          groups={store.groups}
+          onOpenGroup={handleOpenGroup}
+          onOpenFolder={handleOpenFolder}
+          onOpenCreator={openCreator}
+        />
+      );
+    }
     if (mainView.type === 'manage' && isAdmin) {
       return (
         <div className="h-full overflow-y-auto px-4 sm:px-6 py-5 bg-[#111b21]">
@@ -717,6 +731,19 @@ export function App() {
   // Middle pane content (Desktop split & Mobile list screens)
   function renderMiddleList() {
     if (shellTab === 'spaces') {
+      if (isAdmin) {
+        return (
+          <AdminSpacesBentoView
+            departments={store.departments}
+            hostelBlocks={store.hostelBlocks}
+            folders={store.folders}
+            groups={store.groups}
+            onOpenGroup={handleOpenGroup}
+            onOpenFolder={handleOpenFolder}
+            onOpenCreator={openCreator}
+          />
+        );
+      }
       return (
         <SpacesPane
           user={user!}
@@ -837,7 +864,10 @@ export function App() {
     );
   }
 
-  const showMiddleOnDesktop = shellTab !== 'manage' && shellTab !== 'console';
+  const showMiddleOnDesktop =
+    shellTab !== 'manage' &&
+    shellTab !== 'console' &&
+    !(isAdmin && shellTab === 'spaces');
   const mobileTitle =
     shellTab === 'chats'
       ? 'Campus Hub'
