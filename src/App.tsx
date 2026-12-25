@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  ChatCircleDots,
+  ChatCircleText,
+  ChatsCircle,
   Copy,
-  Fire,
+  EnvelopeSimple,
   Folder as FolderIcon,
-  Folders,
-  House,
   MagnifyingGlass,
+  NotePencil,
   PencilSimple,
   Plus,
   PushPin,
@@ -15,11 +15,14 @@ import {
   ShieldCheck,
   Sparkle,
   Trash,
+  UserCircle,
   UsersThree,
   X,
 } from '@phosphor-icons/react';
 import { AuthGate } from './components/AuthGate';
-import { AdminSidebar, type ActiveAdminNav } from './components/AdminSidebar';
+import { IconRail, type ShellSection } from './components/IconRail';
+import { ChatListPane } from './components/ChatListPane';
+import { SpacesPane } from './components/SpacesPane';
 import { ManageGroupsView } from './components/ManageGroupsView';
 import { AdminConsoleView } from './components/AdminConsoleView';
 import {
@@ -32,14 +35,9 @@ import { ProfileMenuSheet } from './components/ProfileMenuSheet';
 import { MessageAdminModal } from './components/MessageAdminModal';
 import { WhySwitchModal } from './components/WhySwitchModal';
 import { MobilePreviewOverlay } from './components/MobilePreviewOverlay';
-import {
-  StudentHomeView,
-  type ActionItemTarget,
-} from './components/StudentHomeView';
-import { StudentSidebar } from './components/StudentSidebar';
 import { ChatRoomView } from './components/ChatRoomView';
-import { MessagesTabView } from './components/MessagesTabView';
 import { PrivacySettingsModal } from './components/PrivacySettingsModal';
+import type { ActionItemTarget } from './components/StudentHomeView';
 import {
   addDepartmentToState,
   addHostelBlockToState,
@@ -48,7 +46,6 @@ import {
   createFolderInState,
   createGroupInState,
   deleteDepartmentFromState,
-  deleteDmThreadInState,
   deleteFolderFromState,
   deleteGroupFromState,
   deleteHostelBlockFromState,
@@ -91,6 +88,7 @@ import {
 } from './store/campusStore';
 import type {
   CampusStoreState,
+  DirectMessageThread,
   Folder,
   Group,
   HostelType,
@@ -99,21 +97,21 @@ import type {
 } from './types/campus';
 import { canAccessFolder, canAccessGroup } from './utils/visibility';
 
-type StudentRoute =
-  | { type: 'home' }
-  | { type: 'subjects'; section: 'core' | 'elective' }
-  | { type: 'folder'; folderId: string }
+type MainPaneView =
+  | { type: 'empty' }
   | { type: 'group'; groupId: string }
   | { type: 'dm'; dmId: string }
-  | { type: 'pinned' }
-  | { type: 'messages' };
+  | { type: 'folder'; folderId: string }
+  | { type: 'subjects'; section: 'core' | 'elective' }
+  | { type: 'manage' }
+  | { type: 'console' };
 
 export function App() {
   const [store, setStore] = useState<CampusStoreState>(() => loadStoreState());
-  const [activeNav, setActiveNav] = useState<ActiveAdminNav | { type: 'dm'; dmId: string }>({
-    type: 'manage',
-  });
-  const [studentRoute, setStudentRoute] = useState<StudentRoute>({ type: 'home' });
+  const [shellTab, setShellTab] = useState<ShellSection>('chats');
+  const [mobileAdminTab, setMobileAdminTab] = useState<'manage' | 'console'>('manage');
+  const [mainView, setMainView] = useState<MainPaneView>({ type: 'empty' });
+  const [mobilePaneOpen, setMobilePaneOpen] = useState(false);
 
   const [creatorOpen, setCreatorOpen] = useState(false);
   const [creatorPreset, setCreatorPreset] = useState<CreatorInitialPreset | null>(null);
@@ -127,9 +125,11 @@ export function App() {
   const [messageAdminSubject, setMessageAdminSubject] = useState('');
   const [whySwitchOpen, setWhySwitchOpen] = useState(false);
 
+  const [newDmOpen, setNewDmOpen] = useState(false);
+  const [newDmSearch, setNewDmSearch] = useState('');
+
   const [pendingQuoted, setPendingQuoted] = useState<QuotedRef | null>(null);
   const [actionItem, setActionItem] = useState<ActionItemTarget | null>(null);
-  const [bouncingKey, setBouncingKey] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
 
   const user = store.currentUser;
@@ -189,11 +189,21 @@ export function App() {
   );
 
   const pinnedKeys = user ? store.pinsByUser[user.id] ?? [] : [];
-  const recentKeys = user ? store.recentlyViewedByUser[user.id] ?? [] : [];
-  const visitCounts = user ? store.visitCountsByUser[user.id] ?? {} : {};
   const privacy = user
     ? getPrivacyForUser(store, user.id)
-    : { readReceipts: true, lastSeen: 'campus' as const, defaultDisappearingTimer: 'off' as const, blockedUserIds: [] };
+    : {
+        readReceipts: true,
+        lastSeen: 'campus' as const,
+        defaultDisappearingTimer: 'off' as const,
+        blockedUserIds: [],
+      };
+
+  const activeRoomId =
+    mainView.type === 'group'
+      ? mainView.groupId
+      : mainView.type === 'dm'
+        ? mainView.dmId
+        : null;
 
   function showToast(message: string, undo?: () => void) {
     setToast({ message, undo });
@@ -209,12 +219,31 @@ export function App() {
     setMessageAdminOpen(true);
   }
 
+  function handleSelectShellSection(section: ShellSection) {
+    setShellTab(section);
+    if (section === 'manage') {
+      setMobileAdminTab('manage');
+      setMainView({ type: 'manage' });
+      setMobilePaneOpen(false);
+    } else if (section === 'console') {
+      setMobileAdminTab('console');
+      setMainView({ type: 'console' });
+      setMobilePaneOpen(false);
+    } else {
+      if (mainView.type === 'manage' || mainView.type === 'console') {
+        setMainView({ type: 'empty' });
+      }
+      setMobilePaneOpen(false);
+    }
+  }
+
   function handleLogin(email: string, password: string): string | undefined {
     const res = loginInState(store, email, password);
     if (res.error) return res.error;
     setStore(res.state);
-    setActiveNav({ type: 'manage' });
-    setStudentRoute({ type: 'home' });
+    setShellTab('chats');
+    setMainView({ type: 'empty' });
+    setMobilePaneOpen(false);
     return undefined;
   }
 
@@ -222,21 +251,24 @@ export function App() {
     const res = registerStudentInState(store, payload);
     if (res.error) return res.error;
     setStore(res.state);
-    setStudentRoute({ type: 'home' });
+    setShellTab('chats');
+    setMainView({ type: 'empty' });
+    setMobilePaneOpen(false);
     return undefined;
   }
 
   function handleSignOut() {
     setStore((prev) => clearCurrentUserOnly(prev));
-    setStudentRoute({ type: 'home' });
+    setMainView({ type: 'empty' });
+    setMobilePaneOpen(false);
     setProfileOpen(false);
   }
 
   function handleResetWorkspace() {
     const clean = resetWorkspaceKeepingAdmins();
     setStore(clean);
-    setActiveNav({ type: 'manage' });
-    setStudentRoute({ type: 'home' });
+    setMainView({ type: 'empty' });
+    setMobilePaneOpen(false);
     showToast('Workspace reset to clean slate');
   }
 
@@ -244,8 +276,6 @@ export function App() {
     if (!user) return;
     const res = togglePinInState(store, user.id, targetKey);
     setStore(res.state);
-    setBouncingKey(targetKey);
-    window.setTimeout(() => setBouncingKey((k) => (k === targetKey ? null : k)), 400);
     showToast(res.pinned ? `Pinned "${label}"` : `Unpinned "${label}"`, () => {
       setStore((prev) => togglePinInState(prev, user.id, targetKey).state);
     });
@@ -255,22 +285,21 @@ export function App() {
     if (user) {
       setStore((prev) => recordVisitInState(prev, user.id, `group:${group.id}`));
     }
-    if (user?.role === 'admin') {
-      setActiveNav({ type: 'group', groupId: group.id });
-    } else {
-      setStudentRoute({ type: 'group', groupId: group.id });
-    }
+    setMainView({ type: 'group', groupId: group.id });
+    setMobilePaneOpen(true);
   }
 
   function handleOpenFolder(folder: Folder) {
     if (user) {
       setStore((prev) => recordVisitInState(prev, user.id, `folder:${folder.id}`));
     }
-    if (user?.role === 'admin') {
-      setActiveNav({ type: 'folder', folderId: folder.id });
-    } else {
-      setStudentRoute({ type: 'folder', folderId: folder.id });
-    }
+    setMainView({ type: 'folder', folderId: folder.id });
+    setMobilePaneOpen(true);
+  }
+
+  function handleOpenDm(dm: DirectMessageThread) {
+    setMainView({ type: 'dm', dmId: dm.id });
+    setMobilePaneOpen(true);
   }
 
   function handleOpenDmWithUser(otherUserId: string, quoted?: QuotedRef) {
@@ -278,11 +307,8 @@ export function App() {
     const res = getOrCreateDmThread(store, user.id, otherUserId);
     setStore(res.state);
     if (quoted) setPendingQuoted(quoted);
-    if (user.role === 'admin') {
-      setActiveNav({ type: 'dm', dmId: res.thread.id });
-    } else {
-      setStudentRoute({ type: 'dm', dmId: res.thread.id });
-    }
+    setMainView({ type: 'dm', dmId: res.thread.id });
+    setMobilePaneOpen(true);
   }
 
   // Admin CRUD wrappers
@@ -338,15 +364,16 @@ export function App() {
 
   function handleDeleteFolder(folderId: string, mode: 'move_out' | 'delete_children') {
     setStore((prev) => deleteFolderFromState(prev, folderId, mode, user));
-    if (activeNav.type === 'folder' && activeNav.folderId === folderId) {
-      setActiveNav({ type: 'manage' });
+    if (mainView.type === 'folder' && mainView.folderId === folderId) {
+      setMainView({ type: 'manage' });
     }
   }
 
   function handleDeleteGroup(groupId: string) {
     setStore((prev) => deleteGroupFromState(prev, groupId, user));
-    if (activeNav.type === 'group' && activeNav.groupId === groupId) {
-      setActiveNav({ type: 'manage' });
+    if (mainView.type === 'group' && mainView.groupId === groupId) {
+      setMainView({ type: 'empty' });
+      setMobilePaneOpen(false);
     }
   }
 
@@ -362,17 +389,15 @@ export function App() {
     );
   }
 
-  // Shared Chat Room renderer for Groups & DMs
-  function renderChatRoom(roomId: string, onBack: () => void) {
+  const isAdmin = user.role === 'admin';
+  const insideMobileChat =
+    mobilePaneOpen && (mainView.type === 'group' || mainView.type === 'dm');
+
+  // Render active ChatRoomView (Group or DM)
+  function renderChatRoom(roomId: string) {
     const group = store.groups.find((g) => g.id === roomId);
     const dm = store.dms.find((d) => d.id === roomId);
-    if (!group && !dm) {
-      return (
-        <div className="bento-card rounded-2xl p-6 text-center text-xs text-zinc-400">
-          Conversation not found.
-        </div>
-      );
-    }
+    if (!group && !dm) return null;
 
     const peerId = dm
       ? dm.participantIds[0] === user!.id
@@ -406,7 +431,9 @@ export function App() {
         readReceipts={privacy.readReceipts}
         initialQuoted={pendingQuoted}
         onClearInitialQuoted={() => setPendingQuoted(null)}
-        onBack={onBack}
+        onBack={() => {
+          setMobilePaneOpen(false);
+        }}
         onSendMessage={(payload) =>
           setStore((prev) => sendRichMessageInState(prev, roomId, user!, payload))
         }
@@ -468,9 +495,694 @@ export function App() {
     );
   }
 
-  // Shared overlays
-  const sharedOverlays = (
-    <>
+  // Right / Main Pane Content
+  function renderMainPane() {
+    if (mainView.type === 'group') {
+      return renderChatRoom(mainView.groupId);
+    }
+    if (mainView.type === 'dm') {
+      return renderChatRoom(mainView.dmId);
+    }
+    if (mainView.type === 'manage' && isAdmin) {
+      return (
+        <div className="h-full overflow-y-auto px-4 sm:px-6 py-5 bg-[#111b21]">
+          <div className="max-w-5xl mx-auto">
+            <ManageGroupsView
+              departments={store.departments}
+              hostelBlocks={store.hostelBlocks}
+              folders={store.folders}
+              groups={store.groups}
+              onAddDepartment={handleAddDept}
+              onRenameDepartment={handleRenameDept}
+              onDeleteDepartment={handleDeleteDept}
+              onAddBlock={handleAddBlock}
+              onRenameBlock={handleRenameBlock}
+              onDeleteBlock={handleDeleteBlock}
+              onOpenCreator={openCreator}
+              onOpenSimulator={() => setSimulatorOpen(true)}
+              onOpenFolder={handleOpenFolder}
+              onOpenGroup={handleOpenGroup}
+              onDeleteFolder={handleDeleteFolder}
+              onDeleteGroup={handleDeleteGroup}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (mainView.type === 'console' && isAdmin) {
+      return (
+        <div className="h-full overflow-y-auto px-4 sm:px-6 py-5 bg-[#111b21]">
+          <div className="max-w-5xl mx-auto">
+            <AdminConsoleView
+              queries={store.queries}
+              moderationQueue={store.moderationQueue}
+              bannedUsers={store.bannedUsers}
+              joinRequests={store.joinRequests}
+              admins={admins}
+              auditLogs={store.auditLogs}
+              onReplyQuery={(id, reply) =>
+                setStore((prev) => replyToQueryInState(prev, id, reply, user))
+              }
+              onMarkQueryRead={(id) =>
+                setStore((prev) => markQueryReadInState(prev, id))
+              }
+              onUpdateModeration={(id, status) =>
+                setStore((prev) => updateModerationItemInState(prev, id, status, user))
+              }
+              onUnbanUser={(banId) =>
+                setStore((prev) => unbanUserInState(prev, banId, user))
+              }
+              onUpdateJoinRequest={(reqId, status) =>
+                setStore((prev) => updateJoinRequestInState(prev, reqId, status, user))
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+    if (mainView.type === 'folder') {
+      const folder = store.folders.find((f) => f.id === mainView.folderId);
+      const children = visibleGroups.filter((g) => g.parentId === mainView.folderId);
+      return (
+        <div className="h-full overflow-y-auto bg-[#0b141a] p-4 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobilePaneOpen(false)}
+                className="md:hidden p-2 rounded-full bg-[#202c33] text-[#e9edef] cursor-pointer"
+              >
+                <ArrowLeft size={16} />
+              </button>
+              <FolderIcon size={22} weight="fill" className="text-[#00a884] shrink-0" />
+              <h2 className="text-lg font-bold text-[#e9edef] truncate">
+                {folder?.name ?? 'Folder'}
+              </h2>
+            </div>
+            {isAdmin && folder && (
+              <button
+                type="button"
+                onClick={() =>
+                  openCreator({
+                    entityType: 'group',
+                    scope: folder.scope,
+                    parentId: folder.id,
+                    deptSection: folder.deptSection,
+                    departmentId: folder.visibility.departmentIds[0],
+                    hostelTypes: folder.visibility.hostelTypes,
+                    hostelBlockIds: folder.visibility.hostelBlockIds,
+                  })
+                }
+                className="min-h-[38px] px-3 rounded-full bg-[#00a884] text-[#111b21] text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <Plus size={14} weight="bold" /> Add Group
+              </button>
+            )}
+          </div>
+          {children.length === 0 ? (
+            <div className="rounded-xl bg-[#202c33] border border-[#222d34] p-8 text-center text-sm text-[#8696a0]">
+              No groups inside this folder yet.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {children.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => handleOpenGroup(g)}
+                  className="w-full rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-[#222d34] px-4 py-3 flex items-center gap-3 text-left transition cursor-pointer"
+                >
+                  <UsersThree size={20} weight="fill" className="text-[#00a884]" />
+                  <span className="text-sm font-semibold text-[#e9edef]">{g.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+    if (mainView.type === 'subjects') {
+      const subGroups = visibleGroups.filter(
+        (g) => g.scope === 'department' && g.deptSection === mainView.section
+      );
+      const subFolders = visibleFolders.filter(
+        (f) => f.scope === 'department' && f.deptSection === mainView.section
+      );
+      return (
+        <div className="h-full overflow-y-auto bg-[#0b141a] p-4 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobilePaneOpen(false)}
+              className="md:hidden p-2 rounded-full bg-[#202c33] text-[#e9edef] cursor-pointer"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <h2 className="text-lg font-bold text-[#e9edef] capitalize">
+              {mainView.section} Subjects
+            </h2>
+          </div>
+          {subFolders.length === 0 && subGroups.length === 0 ? (
+            <div className="rounded-xl bg-[#202c33] border border-[#222d34] p-8 text-center text-sm text-[#8696a0]">
+              No {mainView.section} subjects yet.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {subFolders.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => handleOpenFolder(f)}
+                  className="w-full rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-[#222d34] px-4 py-3 flex items-center gap-3 text-left cursor-pointer"
+                >
+                  <FolderIcon size={20} weight="fill" className="text-[#00a884]" />
+                  <span className="text-sm font-semibold text-[#e9edef]">{f.name}</span>
+                </button>
+              ))}
+              {subGroups.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => handleOpenGroup(g)}
+                  className="w-full rounded-xl bg-[#202c33] hover:bg-[#2a3942] border border-[#222d34] px-4 py-3 flex items-center gap-3 text-left cursor-pointer"
+                >
+                  <UsersThree size={20} weight="fill" className="text-[#00a884]" />
+                  <span className="text-sm font-semibold text-[#e9edef]">{g.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Empty Welcome State (WhatsApp Web style)
+    return (
+      <div className="h-full wa-doodle-bg flex flex-col items-center justify-center p-8 text-center border-b-[6px] border-[#00a884]">
+        <div className="h-20 w-20 rounded-full bg-[#202c33] border border-[#222d34] flex items-center justify-center text-[#00a884] mb-5 shadow-lg">
+          <Sparkle size={38} weight="fill" />
+        </div>
+        <h2 className="text-2xl font-light text-[#e9edef] tracking-tight">Campus Hub</h2>
+        <p className="text-sm text-[#8696a0] max-w-md mt-2">
+          Select a group or direct message from the left to start chatting with your verified campus community.
+        </p>
+        {visibleGroups.length === 0 && (
+          <div className="mt-6">
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => openCreator({ entityType: 'group' })}
+                className="px-5 py-2.5 rounded-full bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Plus size={16} weight="bold" />
+                Create First Group
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openMessageAdmin()}
+                className="px-5 py-2.5 rounded-full bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <EnvelopeSimple size={16} weight="fill" />
+                Message Admin
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Middle pane content (Desktop split & Mobile list screens)
+  function renderMiddleList() {
+    if (shellTab === 'spaces') {
+      return (
+        <SpacesPane
+          user={user!}
+          departments={store.departments}
+          hostelBlocks={store.hostelBlocks}
+          visibleFolders={visibleFolders}
+          visibleGroups={visibleGroups}
+          activeRoomId={activeRoomId}
+          onSelectGroup={handleOpenGroup}
+          onSelectFolder={handleOpenFolder}
+          onOpenSubjects={(section) => {
+            setMainView({ type: 'subjects', section });
+            setMobilePaneOpen(true);
+          }}
+          onAdminCreate={() => openCreator({ entityType: 'group' })}
+        />
+      );
+    }
+
+    if (shellTab === 'dms') {
+      return (
+        <ChatListPane
+          mode="dms"
+          currentUser={user!}
+          users={store.users}
+          departments={store.departments}
+          hostelBlocks={store.hostelBlocks}
+          visibleGroups={visibleGroups}
+          dms={store.dms}
+          messagesByRoom={store.messagesByRoom}
+          roomPrefsByRoom={store.roomPrefsByUser?.[user!.id]}
+          pinnedKeys={pinnedKeys}
+          activeRoomId={activeRoomId}
+          readReceipts={privacy.readReceipts}
+          onSelectGroup={handleOpenGroup}
+          onSelectDm={handleOpenDm}
+          onOpenSelfDm={() => handleOpenDmWithUser(user!.id)}
+          onNewMessage={() => {
+            setNewDmSearch('');
+            setNewDmOpen(true);
+          }}
+          onAdminCreate={() => openCreator({ entityType: 'group' })}
+          onTogglePinRow={(row) => {
+            if (row.dm) {
+              setStore((prev) =>
+                updateDmThreadMetaInState(prev, row.dm!.id, { pinned: !row.isPinned })
+              );
+            } else {
+              handleTogglePin(`group:${row.roomId}`, row.title);
+            }
+          }}
+          onToggleMuteDm={(dmId, currentMuted) =>
+            setStore((prev) => updateDmThreadMetaInState(prev, dmId, { muted: !currentMuted }))
+          }
+          onToggleUnreadDm={(dmId, currentUnread) =>
+            setStore((prev) => updateDmThreadMetaInState(prev, dmId, { unread: !currentUnread }))
+          }
+          onCopyLinkRow={(row) => {
+            navigator.clipboard?.writeText(
+              `${window.location.origin}${window.location.pathname}#/${row.kind}/${row.roomId}`
+            );
+            showToast('Link copied');
+          }}
+          onEditGroup={(g) => openCreator({ editGroup: g })}
+          onDeleteGroup={handleDeleteGroup}
+        />
+      );
+    }
+
+    return (
+      <ChatListPane
+        mode="chats"
+        currentUser={user!}
+        users={store.users}
+        departments={store.departments}
+        hostelBlocks={store.hostelBlocks}
+        visibleGroups={visibleGroups}
+        dms={store.dms}
+        messagesByRoom={store.messagesByRoom}
+        roomPrefsByRoom={store.roomPrefsByUser?.[user!.id]}
+        pinnedKeys={pinnedKeys}
+        activeRoomId={activeRoomId}
+        readReceipts={privacy.readReceipts}
+        onSelectGroup={handleOpenGroup}
+        onSelectDm={handleOpenDm}
+        onOpenSelfDm={() => handleOpenDmWithUser(user!.id)}
+        onNewMessage={() => {
+          setNewDmSearch('');
+          setNewDmOpen(true);
+        }}
+        onAdminCreate={() => openCreator({ entityType: 'group' })}
+        onTogglePinRow={(row) => {
+          if (row.dm) {
+            setStore((prev) =>
+              updateDmThreadMetaInState(prev, row.dm!.id, { pinned: !row.isPinned })
+            );
+          } else {
+            handleTogglePin(`group:${row.roomId}`, row.title);
+          }
+        }}
+        onToggleMuteDm={(dmId, currentMuted) =>
+          setStore((prev) => updateDmThreadMetaInState(prev, dmId, { muted: !currentMuted }))
+        }
+        onToggleUnreadDm={(dmId, currentUnread) =>
+          setStore((prev) => updateDmThreadMetaInState(prev, dmId, { unread: !currentUnread }))
+        }
+        onCopyLinkRow={(row) => {
+          navigator.clipboard?.writeText(
+            `${window.location.origin}${window.location.pathname}#/${row.kind}/${row.roomId}`
+          );
+          showToast('Link copied');
+        }}
+        onEditGroup={(g) => openCreator({ editGroup: g })}
+        onDeleteGroup={handleDeleteGroup}
+      />
+    );
+  }
+
+  const showMiddleOnDesktop = shellTab !== 'manage' && shellTab !== 'console';
+  const mobileTitle =
+    shellTab === 'chats'
+      ? 'Campus Hub'
+      : shellTab === 'spaces'
+        ? 'Spaces'
+        : shellTab === 'dms'
+          ? 'DMs'
+          : 'Admin';
+
+  return (
+    <div className="h-[100dvh] w-full bg-[#111b21] text-[#e9edef] flex overflow-hidden">
+      {/* Desktop Far-Left Slim Icon Rail */}
+      {!isMobilePreviewIframe && (
+        <IconRail
+          user={user}
+          activeSection={shellTab}
+          totalUnreadCount={unreadDmCount}
+          unreadDmCount={unreadDmCount}
+          unreadQueryCount={unreadQueryCount}
+          hideMobileView={isMobilePreviewIframe}
+          onSelect={handleSelectShellSection}
+          onOpenMobileView={() => setMobilePreview(true)}
+          onOpenProfile={() => setProfileOpen(true)}
+        />
+      )}
+
+      {/* Desktop Middle Pane (stays open beside chat) */}
+      {showMiddleOnDesktop && (
+        <div className="hidden md:flex flex-col w-[360px] lg:w-[400px] shrink-0 h-full border-r border-[#222d34] bg-[#111b21]">
+          {renderMiddleList()}
+        </div>
+      )}
+
+      {/* Desktop Right Main Pane */}
+      <div className="hidden md:flex flex-1 min-w-0 h-full flex-col bg-[#0b141a]">
+        {renderMainPane()}
+      </div>
+
+      {/* MOBILE LAYOUT (<768px) */}
+      <div className="flex md:hidden flex-1 flex-col h-full w-full min-w-0 overflow-hidden bg-[#111b21]">
+        {mobilePaneOpen ? (
+          <div className="flex-1 h-full min-h-0 animate-slide-in-right">{renderMainPane()}</div>
+        ) : (
+          <>
+            {/* Mobile Top Bar */}
+            <header className="h-14 px-4 bg-[#111b21] border-b border-[#222d34] flex items-center justify-between shrink-0">
+              <h1 className="text-xl font-bold text-[#e9edef] tracking-tight">{mobileTitle}</h1>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  className="h-10 w-10 rounded-full hover:bg-[#202c33] text-[#8696a0] flex items-center justify-center cursor-pointer"
+                  aria-label="Search"
+                >
+                  <MagnifyingGlass size={20} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(true)}
+                  className="h-8 w-8 rounded-full bg-[#005c4b] border border-[#00a884]/40 text-xs font-bold text-[#e9edef] flex items-center justify-center cursor-pointer"
+                  aria-label="Open profile menu"
+                >
+                  {user.name.slice(0, 1).toUpperCase()}
+                </button>
+              </div>
+            </header>
+
+            {/* Mobile Active Tab Body */}
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {shellTab === 'manage' || shellTab === 'console' ? (
+                <div className="h-full flex flex-col bg-[#111b21]">
+                  {/* Clean Segmented Switcher for Mobile Admin Tab */}
+                  <div className="px-4 py-2.5 border-b border-[#222d34] bg-[#202c33]">
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#111b21]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileAdminTab('manage');
+                          setShellTab('manage');
+                          setMainView({ type: 'manage' });
+                        }}
+                        className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
+                          mobileAdminTab === 'manage'
+                            ? 'bg-[#00a884]/20 text-[#00a884]'
+                            : 'text-[#8696a0]'
+                        }`}
+                      >
+                        Manage Groups
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileAdminTab('console');
+                          setShellTab('console');
+                          setMainView({ type: 'console' });
+                        }}
+                        className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
+                          mobileAdminTab === 'console'
+                            ? 'bg-[#00a884]/20 text-[#00a884]'
+                            : 'text-[#8696a0]'
+                        }`}
+                      >
+                        Admin Console
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 pb-24">
+                    {mobileAdminTab === 'manage' ? (
+                      <ManageGroupsView
+                        departments={store.departments}
+                        hostelBlocks={store.hostelBlocks}
+                        folders={store.folders}
+                        groups={store.groups}
+                        onAddDepartment={handleAddDept}
+                        onRenameDepartment={handleRenameDept}
+                        onDeleteDepartment={handleDeleteDept}
+                        onAddBlock={handleAddBlock}
+                        onRenameBlock={handleRenameBlock}
+                        onDeleteBlock={handleDeleteBlock}
+                        onOpenCreator={openCreator}
+                        onOpenSimulator={() => setSimulatorOpen(true)}
+                        onOpenFolder={handleOpenFolder}
+                        onOpenGroup={handleOpenGroup}
+                        onDeleteFolder={handleDeleteFolder}
+                        onDeleteGroup={handleDeleteGroup}
+                      />
+                    ) : (
+                      <AdminConsoleView
+                        queries={store.queries}
+                        moderationQueue={store.moderationQueue}
+                        bannedUsers={store.bannedUsers}
+                        joinRequests={store.joinRequests}
+                        admins={admins}
+                        auditLogs={store.auditLogs}
+                        onReplyQuery={(id, reply) =>
+                          setStore((prev) => replyToQueryInState(prev, id, reply, user))
+                        }
+                        onMarkQueryRead={(id) =>
+                          setStore((prev) => markQueryReadInState(prev, id))
+                        }
+                        onUpdateModeration={(id, status) =>
+                          setStore((prev) => updateModerationItemInState(prev, id, status, user))
+                        }
+                        onUnbanUser={(banId) =>
+                          setStore((prev) => unbanUserInState(prev, banId, user))
+                        }
+                        onUpdateJoinRequest={(reqId, status) =>
+                          setStore((prev) => updateJoinRequestInState(prev, reqId, status, user))
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+              ) : (
+                renderMiddleList()
+              )}
+            </div>
+
+            {/* Mobile FAB (#00a884, 56x56px, rounded-2xl) */}
+            {!insideMobileChat && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isAdmin && (shellTab === 'chats' || shellTab === 'spaces' || shellTab === 'manage')) {
+                    openCreator({ entityType: 'group' });
+                  } else {
+                    setNewDmSearch('');
+                    setNewDmOpen(true);
+                  }
+                }}
+                aria-label="New action"
+                className="fixed right-4 bottom-20 z-30 h-14 w-14 rounded-2xl bg-[#00a884] hover:bg-[#06cf9c] active:scale-95 text-[#111b21] shadow-xl flex items-center justify-center transition cursor-pointer"
+              >
+                {isAdmin && (shellTab === 'chats' || shellTab === 'spaces' || shellTab === 'manage') ? (
+                  <Plus size={24} weight="bold" />
+                ) : (
+                  <NotePencil size={23} weight="bold" />
+                )}
+              </button>
+            )}
+
+            {/* Mobile Bottom Navigation Bar */}
+            {!insideMobileChat && (
+              <nav
+                className={`h-16 bg-[#111b21] border-t border-[#222d34] px-2 grid ${
+                  isAdmin ? 'grid-cols-4' : 'grid-cols-3'
+                } items-center shrink-0 z-20`}
+              >
+                {(
+                  [
+                    { key: 'chats', label: 'Chats', icon: ChatCircleText, badge: unreadDmCount },
+                    { key: 'spaces', label: 'Spaces', icon: UsersThree, badge: 0 },
+                    { key: 'dms', label: 'DMs', icon: ChatsCircle, badge: unreadDmCount },
+                    ...(isAdmin
+                      ? [
+                          {
+                            key: 'manage' as const,
+                            label: 'Admin',
+                            icon: ShieldCheck,
+                            badge: unreadQueryCount,
+                          },
+                        ]
+                      : []),
+                  ] as { key: ShellSection; label: string; icon: typeof ChatCircleText; badge: number }[]
+                ).map(({ key, label, icon: Icon, badge }) => {
+                  const active =
+                    key === 'manage'
+                      ? shellTab === 'manage' || shellTab === 'console'
+                      : shellTab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => handleSelectShellSection(key)}
+                      className="flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                    >
+                      <span
+                        className={`relative px-4 py-1 rounded-full transition ${
+                          active ? 'bg-[#00a884]/20 text-[#00a884]' : 'text-[#8696a0]'
+                        }`}
+                      >
+                        <Icon size={20} weight={active ? 'fill' : 'regular'} />
+                        {badge !== undefined && badge > 0 && (
+                          <span className="absolute -top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#00a884] text-[#111b21] text-[9px] font-bold flex items-center justify-center">
+                            {badge}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          active ? 'text-[#e9edef]' : 'text-[#8696a0]'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* New Message User Picker Modal */}
+      {newDmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+          onClick={() => setNewDmOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-md max-h-[82dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#202c33] border border-[#222d34] overflow-hidden shadow-2xl animate-fade-slide-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#222d34] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#e9edef]">New Message</h3>
+              <button
+                type="button"
+                onClick={() => setNewDmOpen(false)}
+                className="p-1.5 text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="px-4 py-2.5 border-b border-[#222d34] relative">
+              <MagnifyingGlass
+                size={15}
+                className="absolute left-7 top-1/2 -translate-y-1/2 text-[#8696a0]"
+              />
+              <input
+                type="text"
+                autoFocus
+                value={newDmSearch}
+                onChange={(e) => setNewDmSearch(e.target.value)}
+                placeholder="Search campus users..."
+                className="w-full min-h-[40px] rounded-lg bg-[#111b21] pl-9 pr-3 text-sm text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#00a884]/60"
+              />
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewDmOpen(false);
+                  handleOpenDmWithUser(user.id);
+                }}
+                className="w-full min-h-[50px] px-3 py-2 rounded-xl hover:bg-[#2a3942] flex items-center gap-3 text-left cursor-pointer"
+              >
+                <div className="h-9 w-9 rounded-full bg-[#005c4b] flex items-center justify-center text-xs font-bold text-[#e9edef] shrink-0">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium text-[#e9edef]">You (Message Yourself)</div>
+                  <div className="text-[11px] text-[#8696a0]">Private scratchpad</div>
+                </div>
+              </button>
+              {store.users
+                .filter((u) => u.id !== user.id)
+                .filter((u) => {
+                  const q = newDmSearch.trim().toLowerCase();
+                  return !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+                })
+                .map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => {
+                      setNewDmOpen(false);
+                      handleOpenDmWithUser(u.id);
+                    }}
+                    className="w-full min-h-[50px] px-3 py-2 rounded-xl hover:bg-[#2a3942] flex items-center gap-3 text-left cursor-pointer"
+                  >
+                    <UserCircle size={32} weight="fill" className="text-[#8696a0] shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-[#e9edef] truncate">{u.name}</div>
+                      <div className="text-[11px] text-[#8696a0] truncate">{u.email}</div>
+                    </div>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shared Modals & Overlays */}
+      <GuidedCreatorModal
+        open={creatorOpen}
+        preset={creatorPreset}
+        departments={store.departments}
+        hostelBlocks={store.hostelBlocks}
+        folders={store.folders}
+        users={store.users}
+        onClose={() => setCreatorOpen(false)}
+        onQuickAddDept={handleAddDept}
+        onQuickAddBlock={handleAddBlock}
+        onSubmitFolder={handleSubmitFolder}
+        onSubmitGroup={handleSubmitGroup}
+      />
+
+      <VisibilitySimulatorSheet
+        open={simulatorOpen}
+        departments={store.departments}
+        hostelBlocks={store.hostelBlocks}
+        folders={store.folders}
+        groups={store.groups}
+        users={store.users}
+        onClose={() => setSimulatorOpen(false)}
+      />
+
       <SearchSheet
         open={searchOpen}
         folders={visibleFolders}
@@ -488,8 +1200,8 @@ export function App() {
         hostelBlocks={store.hostelBlocks}
         hideMobileView={isMobilePreviewIframe}
         onClose={() => setProfileOpen(false)}
-        onManageGroups={() => setActiveNav({ type: 'manage' })}
-        onAdminConsole={() => setActiveNav({ type: 'console' })}
+        onManageGroups={() => handleSelectShellSection('manage')}
+        onAdminConsole={() => handleSelectShellSection('console')}
         onMessageAdmin={() => openMessageAdmin()}
         onPrivacySettings={() => setPrivacyOpen(true)}
         onWhySwitch={() => setWhySwitchOpen(true)}
@@ -529,22 +1241,22 @@ export function App() {
         onClose={() => setMobilePreview(false)}
       />
 
-      {/* Item Action Bottom Sheet */}
+      {/* Item Action Sheet */}
       {actionItem && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
           onClick={() => setActionItem(null)}
         >
           <div
-            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-[#12141B] border border-white/[0.1] p-4 space-y-2 shadow-2xl animate-fade-slide-up"
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-[#202c33] border border-[#222d34] p-4 space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
-              <span className="text-sm font-bold text-white truncate pr-2">{actionItem.name}</span>
+            <div className="flex items-center justify-between pb-2 border-b border-[#222d34]">
+              <span className="text-sm font-bold text-[#e9edef] truncate">{actionItem.name}</span>
               <button
                 type="button"
                 onClick={() => setActionItem(null)}
-                className="p-1.5 text-zinc-400 hover:text-white cursor-pointer"
+                className="p-1.5 text-[#8696a0] cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -555,17 +1267,15 @@ export function App() {
                 handleTogglePin(actionItem.key, actionItem.name);
                 setActionItem(null);
               }}
-              className="w-full min-h-[44px] px-3 rounded-xl hover:bg-white/[0.06] text-xs font-semibold text-zinc-100 flex items-center gap-2.5 cursor-pointer"
+              className="w-full min-h-[42px] px-3 rounded-xl hover:bg-[#2a3942] text-xs font-semibold text-[#e9edef] flex items-center gap-2.5 cursor-pointer"
             >
               {pinnedKeys.includes(actionItem.key) ? (
                 <>
-                  <PushPinSlash size={17} className="text-emerald-400" />
-                  Unpin
+                  <PushPinSlash size={16} className="text-[#00a884]" /> Unpin
                 </>
               ) : (
                 <>
-                  <PushPin size={17} className="text-emerald-400" />
-                  Pin
+                  <PushPin size={16} className="text-[#00a884]" /> Pin
                 </>
               )}
             </button>
@@ -578,34 +1288,11 @@ export function App() {
                 showToast('Link copied');
                 setActionItem(null);
               }}
-              className="w-full min-h-[44px] px-3 rounded-xl hover:bg-white/[0.06] text-xs font-semibold text-zinc-100 flex items-center gap-2.5 cursor-pointer"
+              className="w-full min-h-[42px] px-3 rounded-xl hover:bg-[#2a3942] text-xs font-semibold text-[#e9edef] flex items-center gap-2.5 cursor-pointer"
             >
-              <Copy size={17} className="text-zinc-400" />
-              Copy link
+              <Copy size={16} className="text-[#8696a0]" /> Copy link
             </button>
-            {user.role === 'admin' && actionItem.folder && (
-              <button
-                type="button"
-                onClick={() => {
-                  const f = actionItem.folder!;
-                  setActionItem(null);
-                  openCreator({
-                    entityType: 'group',
-                    scope: f.scope,
-                    parentId: f.id,
-                    deptSection: f.deptSection,
-                    departmentId: f.visibility.departmentIds[0],
-                    hostelTypes: f.visibility.hostelTypes,
-                    hostelBlockIds: f.visibility.hostelBlockIds,
-                  });
-                }}
-                className="w-full min-h-[44px] px-3 rounded-xl hover:bg-emerald-500/10 text-xs font-semibold text-emerald-300 flex items-center gap-2.5 cursor-pointer"
-              >
-                <Plus size={17} weight="bold" />
-                Add Group to Folder
-              </button>
-            )}
-            {user.role === 'admin' && (
+            {isAdmin && (
               <>
                 <button
                   type="button"
@@ -616,10 +1303,9 @@ export function App() {
                       target.folder ? { editFolder: target.folder } : { editGroup: target.group }
                     );
                   }}
-                  className="w-full min-h-[44px] px-3 rounded-xl hover:bg-white/[0.06] text-xs font-semibold text-zinc-100 flex items-center gap-2.5 cursor-pointer"
+                  className="w-full min-h-[42px] px-3 rounded-xl hover:bg-[#2a3942] text-xs font-semibold text-[#e9edef] flex items-center gap-2.5 cursor-pointer"
                 >
-                  <PencilSimple size={17} className="text-blue-400" />
-                  Edit
+                  <PencilSimple size={16} /> Edit
                 </button>
                 <button
                   type="button"
@@ -629,10 +1315,9 @@ export function App() {
                     if (target.folder) handleDeleteFolder(target.folder.id, 'move_out');
                     else if (target.group) handleDeleteGroup(target.group.id);
                   }}
-                  className="w-full min-h-[44px] px-3 rounded-xl hover:bg-rose-500/10 text-xs font-semibold text-rose-300 flex items-center gap-2.5 cursor-pointer"
+                  className="w-full min-h-[42px] px-3 rounded-xl hover:bg-rose-500/15 text-xs font-semibold text-rose-300 flex items-center gap-2.5 cursor-pointer"
                 >
-                  <Trash size={17} />
-                  Delete
+                  <Trash size={16} /> Delete
                 </button>
               </>
             )}
@@ -642,8 +1327,8 @@ export function App() {
 
       {/* Floating Toast */}
       {toast && (
-        <div className="fixed left-4 bottom-20 md:bottom-6 z-50 max-w-[calc(100vw-6rem)] rounded-xl bg-zinc-900 border border-white/[0.12] px-3.5 py-2.5 shadow-2xl flex items-center gap-3 text-xs text-zinc-100 animate-fade-slide-up">
-          <span className="truncate">{toast.message}</span>
+        <div className="fixed left-4 bottom-20 md:bottom-6 z-50 rounded-xl bg-[#202c33] border border-[#222d34] px-3.5 py-2.5 shadow-2xl flex items-center gap-3 text-xs text-[#e9edef] animate-fade-slide-up">
+          <span>{toast.message}</span>
           {toast.undo && (
             <button
               type="button"
@@ -651,627 +1336,13 @@ export function App() {
                 toast.undo?.();
                 setToast(null);
               }}
-              className="font-bold text-emerald-400 hover:text-emerald-300 shrink-0 cursor-pointer"
+              className="font-bold text-[#00a884] cursor-pointer"
             >
               Undo
             </button>
           )}
         </div>
       )}
-    </>
-  );
-
-  // Admin Experience
-  if (user.role === 'admin') {
-    const insideAdminChat = activeNav.type === 'group' || activeNav.type === 'dm';
-    const sidebarActiveNav: ActiveAdminNav =
-      activeNav.type === 'dm' ? { type: 'manage' } : activeNav;
-
-    return (
-      <div className="min-h-[100dvh] bg-[#09090B] text-zinc-100 flex overflow-x-clip">
-        {!isMobilePreviewIframe && (
-          <AdminSidebar
-            user={user}
-            departments={store.departments}
-            hostelBlocks={store.hostelBlocks}
-            groups={store.groups}
-            activeNav={sidebarActiveNav}
-            unreadQueryCount={unreadQueryCount}
-            onSelectNav={setActiveNav}
-            onToggleMobilePreview={() => setMobilePreview(true)}
-            onSignOut={handleSignOut}
-          />
-        )}
-
-        <div className="flex-1 min-w-0 flex flex-col">
-          {!insideAdminChat && (
-            <header className="md:hidden sticky top-0 z-30 glass-bar border-b px-4 py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="h-8 w-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                  <Sparkle size={16} weight="fill" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-white truncate">Campus Hub</div>
-                  <button
-                    type="button"
-                    onClick={() => setSearchOpen(true)}
-                    className="text-[10px] text-emerald-400 truncate cursor-pointer"
-                  >
-                    {activeNav.type === 'manage'
-                      ? 'Admin › Manage Groups'
-                      : activeNav.type === 'console'
-                        ? 'Admin › Console'
-                        : 'Admin › Folder'}
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setProfileOpen(true)}
-                className="h-9 w-9 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center justify-center cursor-pointer shrink-0"
-              >
-                {user.name.slice(0, 1).toUpperCase()}
-              </button>
-            </header>
-          )}
-
-          <main className={`flex-1 ${insideAdminChat ? 'p-2 sm:p-4' : 'px-4 sm:px-6 py-5'} max-w-5xl w-full mx-auto`}>
-            {activeNav.type === 'manage' && (
-              <ManageGroupsView
-                departments={store.departments}
-                hostelBlocks={store.hostelBlocks}
-                folders={store.folders}
-                groups={store.groups}
-                onAddDepartment={handleAddDept}
-                onRenameDepartment={handleRenameDept}
-                onDeleteDepartment={handleDeleteDept}
-                onAddBlock={handleAddBlock}
-                onRenameBlock={handleRenameBlock}
-                onDeleteBlock={handleDeleteBlock}
-                onOpenCreator={openCreator}
-                onOpenSimulator={() => setSimulatorOpen(true)}
-                onOpenFolder={handleOpenFolder}
-                onOpenGroup={handleOpenGroup}
-                onDeleteFolder={handleDeleteFolder}
-                onDeleteGroup={handleDeleteGroup}
-              />
-            )}
-
-            {activeNav.type === 'console' && (
-              <AdminConsoleView
-                queries={store.queries}
-                moderationQueue={store.moderationQueue}
-                bannedUsers={store.bannedUsers}
-                joinRequests={store.joinRequests}
-                admins={admins}
-                auditLogs={store.auditLogs}
-                onReplyQuery={(id, reply) =>
-                  setStore((prev) => replyToQueryInState(prev, id, reply, user))
-                }
-                onMarkQueryRead={(id) =>
-                  setStore((prev) => markQueryReadInState(prev, id))
-                }
-                onUpdateModeration={(id, status) =>
-                  setStore((prev) => updateModerationItemInState(prev, id, status, user))
-                }
-                onUnbanUser={(banId) =>
-                  setStore((prev) => unbanUserInState(prev, banId, user))
-                }
-                onUpdateJoinRequest={(reqId, status) =>
-                  setStore((prev) => updateJoinRequestInState(prev, reqId, status, user))
-                }
-              />
-            )}
-
-            {activeNav.type === 'group' &&
-              renderChatRoom(activeNav.groupId, () => setActiveNav({ type: 'manage' }))}
-
-            {activeNav.type === 'dm' &&
-              renderChatRoom(activeNav.dmId, () => setActiveNav({ type: 'manage' }))}
-
-            {activeNav.type === 'folder' &&
-              (() => {
-                const folder = store.folders.find((f) => f.id === activeNav.folderId);
-                if (!folder) {
-                  return (
-                    <div className="bento-card rounded-2xl p-6 text-center text-xs text-zinc-400">
-                      Folder not found.
-                    </div>
-                  );
-                }
-                const children = store.groups.filter((g) => g.parentId === folder.id);
-                return (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => setActiveNav({ type: 'manage' })}
-                          className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-300 cursor-pointer"
-                        >
-                          <ArrowLeft size={16} />
-                        </button>
-                        <FolderIcon size={20} weight="fill" className="text-violet-400 shrink-0" />
-                        <h1 className="text-lg font-bold text-white truncate">{folder.name}</h1>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openCreator({
-                            entityType: 'group',
-                            scope: folder.scope,
-                            parentId: folder.id,
-                            deptSection: folder.deptSection,
-                            departmentId: folder.visibility.departmentIds[0],
-                            hostelTypes: folder.visibility.hostelTypes,
-                            hostelBlockIds: folder.visibility.hostelBlockIds,
-                          })
-                        }
-                        className="min-h-[38px] px-3 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus size={14} weight="bold" /> Add Group
-                      </button>
-                    </div>
-                    {children.length === 0 ? (
-                      <div className="bento-card rounded-2xl p-6 text-center text-xs text-zinc-500 italic">
-                        No groups inside this folder yet.
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {children.map((g) => (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => handleOpenGroup(g)}
-                            className="w-full bento-card rounded-xl px-4 py-3 flex items-center gap-3 text-left hover:border-emerald-500/40 cursor-pointer"
-                          >
-                            <UsersThree size={18} className="text-emerald-400" />
-                            <span className="text-sm font-semibold text-white">{g.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-          </main>
-
-          {!insideAdminChat && (
-            <nav className="md:hidden sticky bottom-0 z-30 glass-bar border-t px-2 py-1.5 grid grid-cols-4 gap-1">
-              <button
-                type="button"
-                onClick={() => setActiveNav({ type: 'manage' })}
-                className={`min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                  activeNav.type === 'manage' ? 'text-emerald-400' : 'text-zinc-400'
-                }`}
-              >
-                <House size={18} weight={activeNav.type === 'manage' ? 'fill' : 'regular'} />
-                Home
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                className="min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 text-zinc-400 cursor-pointer"
-              >
-                <MagnifyingGlass size={18} />
-                Search
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveNav({ type: 'manage' })}
-                className={`min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                  activeNav.type === 'manage' ? 'text-emerald-400' : 'text-zinc-400'
-                }`}
-              >
-                <Folders size={18} weight={activeNav.type === 'manage' ? 'fill' : 'regular'} />
-                Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveNav({ type: 'console' })}
-                className={`relative min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                  activeNav.type === 'console' ? 'text-emerald-400' : 'text-zinc-400'
-                }`}
-              >
-                <ShieldCheck size={18} weight={activeNav.type === 'console' ? 'fill' : 'regular'} />
-                Console
-                {unreadQueryCount > 0 && (
-                  <span className="absolute top-1.5 right-3 h-4 min-w-[16px] px-1 rounded-full bg-emerald-500 text-zinc-950 text-[9px] font-bold flex items-center justify-center">
-                    {unreadQueryCount}
-                  </span>
-                )}
-              </button>
-            </nav>
-          )}
-        </div>
-
-        {!insideAdminChat && (
-          <button
-            type="button"
-            onClick={() => openCreator({ entityType: 'group' })}
-            className="fixed right-4 bottom-20 md:bottom-6 z-40 h-13 w-13 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 shadow-xl shadow-emerald-500/20 flex items-center justify-center transition cursor-pointer"
-            title="Create Group or Folder"
-          >
-            <Plus size={24} weight="bold" />
-          </button>
-        )}
-
-        <GuidedCreatorModal
-          open={creatorOpen}
-          preset={creatorPreset}
-          departments={store.departments}
-          hostelBlocks={store.hostelBlocks}
-          folders={store.folders}
-          users={store.users}
-          onClose={() => setCreatorOpen(false)}
-          onQuickAddDept={handleAddDept}
-          onQuickAddBlock={handleAddBlock}
-          onSubmitFolder={handleSubmitFolder}
-          onSubmitGroup={handleSubmitGroup}
-        />
-
-        <VisibilitySimulatorSheet
-          open={simulatorOpen}
-          departments={store.departments}
-          hostelBlocks={store.hostelBlocks}
-          folders={store.folders}
-          groups={store.groups}
-          users={store.users}
-          onClose={() => setSimulatorOpen(false)}
-        />
-
-        {sharedOverlays}
-      </div>
-    );
-  }
-
-  // Student Experience
-  const insideStudentChat = studentRoute.type === 'group' || studentRoute.type === 'dm';
-  const studentHeaderTitle =
-    studentRoute.type === 'home'
-      ? 'Campus Hub'
-      : studentRoute.type === 'subjects'
-        ? studentRoute.section === 'core'
-          ? 'Core Subjects'
-          : 'Elective Subjects'
-        : studentRoute.type === 'folder'
-          ? visibleFolders.find((f) => f.id === studentRoute.folderId)?.name ?? 'Folder'
-          : studentRoute.type === 'pinned'
-            ? 'Pinned'
-            : studentRoute.type === 'messages'
-              ? 'Messages'
-              : 'Chat';
-
-  const studentPathLabel =
-    studentRoute.type === 'subjects'
-      ? `Subjects › ${studentRoute.section === 'core' ? 'Core Subjects' : 'Elective Subjects'}`
-      : studentRoute.type === 'folder'
-        ? 'Home › Folder'
-        : studentRoute.type === 'pinned'
-          ? 'Home › Pinned'
-          : studentRoute.type === 'messages'
-            ? 'Home › Messages'
-            : 'Campus Hub › Home';
-
-  return (
-    <div className="min-h-[100dvh] bg-[#09090B] text-zinc-100 flex overflow-x-clip">
-      {!isMobilePreviewIframe && (
-        <StudentSidebar
-          user={user}
-          visibleFolders={visibleFolders}
-          visibleGroups={visibleGroups}
-          pinnedKeys={pinnedKeys}
-          visitCounts={visitCounts}
-          activeGroupId={studentRoute.type === 'group' ? studentRoute.groupId : null}
-          activeSubjectSection={studentRoute.type === 'subjects' ? studentRoute.section : null}
-          onGoHome={() => setStudentRoute({ type: 'home' })}
-          onOpenSearch={() => setSearchOpen(true)}
-          onOpenGroup={handleOpenGroup}
-          onOpenFolder={handleOpenFolder}
-          onOpenSubjects={(section) => setStudentRoute({ type: 'subjects', section })}
-          onOpenProfile={() => setProfileOpen(true)}
-        />
-      )}
-
-      <div className="flex-1 min-w-0 flex flex-col">
-        {!insideStudentChat && (
-          <header className="sticky top-0 z-30 glass-bar border-b px-4 py-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {studentRoute.type !== 'home' && (
-                <button
-                  type="button"
-                  onClick={() => setStudentRoute({ type: 'home' })}
-                  className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 shrink-0 cursor-pointer"
-                >
-                  <ArrowLeft size={16} />
-                </button>
-              )}
-              <div className="min-w-0">
-                <h1 className="text-sm font-bold text-white line-clamp-2 leading-tight">
-                  {studentHeaderTitle}
-                </h1>
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(true)}
-                  className="text-[10px] text-zinc-400 hover:text-emerald-300 truncate cursor-pointer text-left"
-                >
-                  {studentPathLabel} ▾
-                </button>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              className="h-9 w-9 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center justify-center shrink-0 cursor-pointer"
-              aria-label="Open profile menu"
-            >
-              {user.name.slice(0, 1).toUpperCase()}
-            </button>
-          </header>
-        )}
-
-        <main className={`flex-1 mx-auto w-full max-w-3xl ${insideStudentChat ? 'p-2 sm:p-4' : 'px-4 py-4'}`}>
-          {studentRoute.type === 'home' && (
-            <StudentHomeView
-              user={user}
-              departments={store.departments}
-              hostelBlocks={store.hostelBlocks}
-              visibleFolders={visibleFolders}
-              visibleGroups={visibleGroups}
-              messagesByRoom={store.messagesByRoom}
-              pinnedKeys={pinnedKeys}
-              recentKeys={recentKeys}
-              bouncingKey={bouncingKey}
-              onOpenGroup={handleOpenGroup}
-              onOpenFolder={handleOpenFolder}
-              onOpenSubjects={(section) => setStudentRoute({ type: 'subjects', section })}
-              onOpenActionMenu={setActionItem}
-              onMessageAdmin={() => openMessageAdmin()}
-            />
-          )}
-
-          {studentRoute.type === 'subjects' && (
-            <div className="space-y-2 pb-24 animate-slide-in-right">
-              {(() => {
-                const subFolders = visibleFolders.filter(
-                  (f) => f.scope === 'department' && f.deptSection === studentRoute.section
-                );
-                const subGroups = visibleGroups.filter(
-                  (g) => g.scope === 'department' && g.deptSection === studentRoute.section
-                );
-                if (subFolders.length === 0 && subGroups.length === 0) {
-                  return (
-                    <div className="bento-card rounded-2xl p-6 text-center text-xs text-zinc-500 italic">
-                      No {studentRoute.section} subjects yet.
-                    </div>
-                  );
-                }
-                return (
-                  <>
-                    {subFolders.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => handleOpenFolder(f)}
-                        className="w-full min-h-[64px] bento-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3 text-left active:scale-[0.97] transition cursor-pointer"
-                      >
-                        <div className="h-10 w-10 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-400">
-                          <FolderIcon size={20} weight="fill" />
-                        </div>
-                        <span className="text-sm font-semibold text-white line-clamp-2">
-                          {f.name}
-                        </span>
-                      </button>
-                    ))}
-                    {subGroups.map((g) => (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => handleOpenGroup(g)}
-                        className="w-full min-h-[64px] bento-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3 text-left active:scale-[0.97] transition cursor-pointer"
-                      >
-                        <div className="h-10 w-10 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-400">
-                          <UsersThree size={20} weight="fill" />
-                        </div>
-                        <span className="text-sm font-semibold text-white line-clamp-2">
-                          {g.name}
-                        </span>
-                      </button>
-                    ))}
-                  </>
-                );
-              })()}
-            </div>
-          )}
-
-          {studentRoute.type === 'folder' && (
-            <div className="space-y-2 pb-24 animate-slide-in-right">
-              {(() => {
-                const childGroups = visibleGroups.filter(
-                  (g) => g.parentId === studentRoute.folderId
-                );
-                if (childGroups.length === 0) {
-                  return (
-                    <div className="bento-card rounded-2xl p-6 text-center text-xs text-zinc-500 italic">
-                      This folder is empty.
-                    </div>
-                  );
-                }
-                return childGroups.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => handleOpenGroup(g)}
-                    className="w-full min-h-[64px] bento-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3 text-left active:scale-[0.97] transition cursor-pointer"
-                  >
-                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
-                      <UsersThree size={20} weight="fill" />
-                    </div>
-                    <span className="text-sm font-semibold text-white line-clamp-2">{g.name}</span>
-                  </button>
-                ));
-              })()}
-            </div>
-          )}
-
-          {studentRoute.type === 'pinned' && (
-            <div className="space-y-5 pb-24 animate-slide-in-right">
-              <section className="space-y-2">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <PushPin size={13} weight="fill" className="text-emerald-400" />
-                  Pinned
-                </h2>
-                {pinnedKeys.length === 0 ? (
-                  <p className="text-xs text-zinc-500 italic">
-                    Pin any folder or group from its &ldquo;...&rdquo; menu or by long-pressing.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {pinnedKeys.map((k) => {
-                      const g = k.startsWith('group:')
-                        ? visibleGroups.find((x) => x.id === k.slice(6))
-                        : undefined;
-                      const f = k.startsWith('folder:')
-                        ? visibleFolders.find((x) => x.id === k.slice(7))
-                        : undefined;
-                      if (!g && !f) return null;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => (g ? handleOpenGroup(g) : f && handleOpenFolder(f))}
-                          className="w-full min-h-[56px] bento-card rounded-xl px-3.5 py-2 flex items-center gap-3 text-left cursor-pointer"
-                        >
-                          <PushPin size={16} weight="fill" className="text-emerald-400" />
-                          <span className="text-sm font-semibold text-white truncate">
-                            {g?.name ?? f!.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <section className="space-y-2">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <Fire size={13} className="text-amber-400" />
-                  Most Visited
-                </h2>
-                {Object.keys(visitCounts).length === 0 ? (
-                  <p className="text-xs text-zinc-500 italic">No visits recorded yet.</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {Object.entries(visitCounts)
-                      .sort((a, b) => b[1] - a[1])
-                      .slice(0, 6)
-                      .map(([k, count]) => {
-                        const g = k.startsWith('group:')
-                          ? visibleGroups.find((x) => x.id === k.slice(6))
-                          : undefined;
-                        const f = k.startsWith('folder:')
-                          ? visibleFolders.find((x) => x.id === k.slice(7))
-                          : undefined;
-                        if (!g && !f) return null;
-                        return (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => (g ? handleOpenGroup(g) : f && handleOpenFolder(f))}
-                            className="w-full min-h-[48px] rounded-xl bg-white/[0.03] border border-white/[0.06] px-3.5 flex items-center justify-between text-xs cursor-pointer"
-                          >
-                            <span className="text-zinc-200 font-medium truncate">
-                              {g?.name ?? f!.name}
-                            </span>
-                            <span className="text-zinc-500 tabular-nums">{count}</span>
-                          </button>
-                        );
-                      })}
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
-
-          {studentRoute.type === 'messages' && (
-            <MessagesTabView
-              currentUser={user}
-              users={store.users}
-              dms={store.dms}
-              messagesByRoom={store.messagesByRoom}
-              blockedUserIds={privacy.blockedUserIds}
-              onOpenDm={(otherId) => handleOpenDmWithUser(otherId)}
-              onUpdateDmMeta={(dmId, patch) =>
-                setStore((prev) => updateDmThreadMetaInState(prev, dmId, patch))
-              }
-              onClearDm={(dmId) => setStore((prev) => clearRoomMessagesInState(prev, dmId))}
-              onDeleteDm={(dmId) => setStore((prev) => deleteDmThreadInState(prev, dmId))}
-              onToggleBlock={(otherId) =>
-                setStore((prev) => toggleBlockUserInState(prev, user.id, otherId).state)
-              }
-            />
-          )}
-
-          {studentRoute.type === 'group' &&
-            renderChatRoom(studentRoute.groupId, () => setStudentRoute({ type: 'home' }))}
-
-          {studentRoute.type === 'dm' &&
-            renderChatRoom(studentRoute.dmId, () => setStudentRoute({ type: 'messages' }))}
-        </main>
-
-        {!insideStudentChat && (
-          <nav className="md:hidden sticky bottom-0 z-30 glass-bar border-t px-2 py-1.5 grid grid-cols-4 gap-1">
-            <button
-              type="button"
-              onClick={() => setStudentRoute({ type: 'home' })}
-              className={`min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                studentRoute.type === 'home' ? 'text-emerald-400' : 'text-zinc-400'
-              }`}
-            >
-              <House size={18} weight={studentRoute.type === 'home' ? 'fill' : 'regular'} />
-              Home
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 text-zinc-400 cursor-pointer"
-            >
-              <MagnifyingGlass size={18} />
-              Search
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudentRoute({ type: 'pinned' })}
-              className={`min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                studentRoute.type === 'pinned' ? 'text-emerald-400' : 'text-zinc-400'
-              }`}
-            >
-              <PushPin size={18} weight={studentRoute.type === 'pinned' ? 'fill' : 'regular'} />
-              Pinned
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudentRoute({ type: 'messages' })}
-              className={`relative min-h-[46px] rounded-xl text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                studentRoute.type === 'messages' ? 'text-emerald-400' : 'text-zinc-400'
-              }`}
-            >
-              <ChatCircleDots
-                size={18}
-                weight={studentRoute.type === 'messages' ? 'fill' : 'regular'}
-              />
-              Messages
-              {unreadDmCount > 0 && (
-                <span className="absolute top-1.5 right-3 h-4 min-w-[16px] px-1 rounded-full bg-emerald-500 text-zinc-950 text-[9px] font-bold flex items-center justify-center">
-                  {unreadDmCount}
-                </span>
-              )}
-            </button>
-          </nav>
-        )}
-      </div>
-
-      {sharedOverlays}
     </div>
   );
 }

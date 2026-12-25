@@ -7,6 +7,7 @@ import {
   Check,
   Checks,
   Copy,
+  DotsThreeVertical,
   DownloadSimple,
   Eye,
   FileText,
@@ -54,11 +55,28 @@ import {
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const STICKERS = ['🔥', '🚀', '💯', '🎉', '🙌', '😎', '🤝', '✨'];
+const SENDER_COLORS = [
+  'text-[#53bdeb]',
+  'text-[#00a884]',
+  'text-amber-400',
+  'text-pink-400',
+  'text-violet-400',
+  'text-orange-400',
+];
+
+function getSenderColor(senderId: string): string {
+  let hash = 0;
+  for (let i = 0; i < senderId.length; i++) {
+    hash = (hash * 31 + senderId.charCodeAt(i)) | 0;
+  }
+  return SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length];
+}
+
 const WALLPAPERS = [
-  { id: 'obsidian', label: 'Obsidian', className: 'bg-[#09090B]' },
-  { id: 'midnight', label: 'Midnight', className: 'bg-gradient-to-b from-[#0C1220] to-[#09090B]' },
-  { id: 'forest', label: 'Forest', className: 'bg-gradient-to-b from-[#0A1812] to-[#09090B]' },
-  { id: 'plum', label: 'Plum', className: 'bg-gradient-to-b from-[#170E1F] to-[#09090B]' },
+  { id: 'obsidian', label: 'Doodle Dark', className: 'wa-doodle-bg' },
+  { id: 'midnight', label: 'Midnight', className: 'bg-gradient-to-b from-[#0C1220] to-[#0b141a]' },
+  { id: 'forest', label: 'Deep Teal', className: 'bg-gradient-to-b from-[#0A1E1A] to-[#0b141a]' },
+  { id: 'plum', label: 'Plum', className: 'bg-gradient-to-b from-[#170E1F] to-[#0b141a]' },
 ];
 
 interface ChatRoomViewProps {
@@ -263,7 +281,7 @@ export function ChatRoomView({
 
   const activeWallpaperClass =
     WALLPAPERS.find((w) => w.id === (roomPrefs.wallpaper ?? 'obsidian'))?.className ??
-    'bg-[#09090B]';
+    'wa-doodle-bg';
 
   function scrollToBottom() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -467,70 +485,75 @@ export function ChatRoomView({
 
   return (
     <div
-      className={`relative flex flex-col h-[calc(100dvh-1.5rem)] md:h-[calc(100dvh-2.5rem)] rounded-2xl border border-white/[0.08] overflow-hidden ${activeWallpaperClass}`}
+      className={`relative flex flex-col h-full w-full overflow-hidden ${activeWallpaperClass}`}
     >
       {/* Header */}
-      <header className="px-3 py-2.5 glass-bar border-b flex items-center justify-between gap-2 shrink-0 z-10">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="px-3 h-[60px] bg-[#202c33] border-b border-[#222d34] flex items-center justify-between gap-2 shrink-0 z-10">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 shrink-0 cursor-pointer"
+            className="md:hidden p-2 rounded-full hover:bg-[#2a3942] text-[#e9edef] shrink-0 cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={18} />
           </button>
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
-            className="min-w-0 text-left cursor-pointer"
+            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
           >
-            <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
-              {title}
-              {currentUser.role === 'admin' && isGroup && group?.visibility.mode !== 'universal' && (
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 uppercase shrink-0">
-                  Admin View
-                </span>
-              )}
+            <div className="h-10 w-10 rounded-full bg-[#2a3942] text-[#00a884] font-bold text-sm flex items-center justify-center shrink-0">
+              {title.slice(0, 1).toUpperCase()}
             </div>
-            <div className="text-[10px] text-emerald-400/90 truncate">
-              {subtitle ?? (isGroup ? `${group?.kind ?? 'chat'} · online` : 'online')}
+            <div className="min-w-0">
+              <div className="text-[15px] font-semibold text-[#e9edef] truncate flex items-center gap-1.5">
+                {title}
+                {currentUser.role === 'admin' && isGroup && group?.visibility.mode !== 'universal' && (
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#00a884]/20 text-[#00a884] uppercase shrink-0">
+                    Admin View
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[#8696a0] truncate">
+                {subtitle ?? (isGroup ? 'tap for info' : 'online')}
+              </div>
             </div>
           </button>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            onClick={() => setSearchOpen((v) => !v)}
-            className="p-2 rounded-xl hover:bg-white/[0.08] text-zinc-300 cursor-pointer"
-            title="Search in chat"
+            onClick={() => setCallMode('video')}
+            className="p-2 rounded-full hover:bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
+            title="Video Call"
           >
-            <MagnifyingGlass size={16} />
+            <VideoCamera size={19} />
           </button>
           <button
             type="button"
             onClick={() => setCallMode('audio')}
-            className="p-2 rounded-xl hover:bg-white/[0.08] text-zinc-300 cursor-pointer"
+            className="p-2 rounded-full hover:bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
             title="Audio Call"
           >
-            <Phone size={16} />
+            <Phone size={18} />
           </button>
           <button
             type="button"
-            onClick={() => setCallMode('video')}
-            className="p-2 rounded-xl hover:bg-white/[0.08] text-zinc-300 cursor-pointer"
-            title="Video Call"
+            onClick={() => setSearchOpen((v) => !v)}
+            className="p-2 rounded-full hover:bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
+            title="Search in chat"
           >
-            <VideoCamera size={16} />
+            <MagnifyingGlass size={18} />
           </button>
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
-            className="p-2 rounded-xl hover:bg-white/[0.08] text-zinc-300 cursor-pointer"
-            title="Room Info"
+            className="p-2 rounded-full hover:bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
+            title="Room Info & Menu"
           >
-            <Info size={16} />
+            <DotsThreeVertical size={19} weight="bold" />
           </button>
         </div>
       </header>
@@ -667,6 +690,7 @@ export function ChatRoomView({
             const prev = visibleMessages[idx - 1];
             const dateStr = new Date(m.createdAt).toDateString();
             const showDate = !prev || new Date(prev.createdAt).toDateString() !== dateStr;
+            const isFirstInRun = showDate || prev.senderId !== m.senderId;
             const senderUser = allUsers.find((u) => u.id === m.senderId);
             const isStarred = (m.starredBy ?? []).includes(currentUser.id);
             const isViewedOnce = m.viewOnce && (m.viewedBy ?? []).includes(currentUser.id);
@@ -676,8 +700,8 @@ export function ChatRoomView({
             return (
               <div key={m.id}>
                 {showDate && (
-                  <div className="my-2 flex justify-center">
-                    <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] text-[10px] text-zinc-400">
+                  <div className="my-2.5 flex justify-center">
+                    <span className="px-3 py-1 rounded-lg bg-[#182229] text-[11px] font-medium text-[#8696a0] shadow-sm">
                       {dateStr === new Date().toDateString() ? 'Today' : dateStr}
                     </span>
                   </div>
@@ -717,7 +741,7 @@ export function ChatRoomView({
                     <button
                       type="button"
                       onClick={() => senderUser && setSenderProfile(senderUser)}
-                      className="text-[10px] font-semibold text-emerald-400 hover:underline px-2 mb-0.5 cursor-pointer"
+                      className={`text-[11px] font-semibold hover:underline px-2 mb-0.5 cursor-pointer ${getSenderColor(m.senderId)}`}
                     >
                       {m.senderName}
                     </button>
@@ -735,10 +759,10 @@ export function ChatRoomView({
                         setSelectedMsg(m);
                       }
                     }}
-                    className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs space-y-1.5 border cursor-pointer ${
+                    className={`max-w-[85%] rounded-lg px-3 py-1.5 text-[13.5px] space-y-1 shadow-sm cursor-pointer ${
                       mine
-                        ? 'bg-[#0F291E] border-emerald-500/25 text-zinc-100 rounded-tr-sm'
-                        : 'bg-[#12141B] border-white/[0.08] text-zinc-100 rounded-tl-sm'
+                        ? `bg-[#005c4b] text-[#e9edef] ${isFirstInRun ? 'wa-tail-out' : ''}`
+                        : `bg-[#202c33] text-[#e9edef] ${isFirstInRun ? 'wa-tail-in' : ''}`
                     }`}
                   >
                     {m.forwarded && (
@@ -1010,8 +1034,8 @@ export function ChatRoomView({
                     )}
 
                     {/* Meta row */}
-                    <div className="flex items-center justify-end gap-1.5 text-[9px] text-zinc-400 tabular-nums">
-                      {isStarred && <Star size={10} weight="fill" className="text-amber-400" />}
+                    <div className="flex items-center justify-end gap-1 text-[10px] text-[#8696a0] tabular-nums">
+                      {isStarred && <Star size={10} weight="fill" className="text-[#8696a0]" />}
                       {m.editedAt && <span>edited</span>}
                       <span>
                         {new Date(m.createdAt).toLocaleTimeString([], {
@@ -1021,9 +1045,9 @@ export function ChatRoomView({
                       </span>
                       {mine &&
                         (readReceipts ? (
-                          <Checks size={12} className="text-sky-400" />
+                          <Checks size={14} className="text-[#53bdeb]" />
                         ) : (
-                          <Check size={12} className="text-zinc-400" />
+                          <Check size={14} className="text-[#8696a0]" />
                         ))}
                     </div>
                   </div>
@@ -1126,17 +1150,17 @@ export function ChatRoomView({
 
       {/* Composer */}
       {canSend ? (
-        <div className="p-2.5 bg-[#0E1016] border-t border-white/[0.08] flex items-center gap-1.5 shrink-0">
+        <div className="px-2.5 py-2 bg-[#202c33] border-t border-[#222d34] flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               setEmojiOpen((v) => !v);
               setAttachOpen(false);
             }}
-            className="p-2 rounded-xl text-zinc-400 hover:text-white cursor-pointer shrink-0"
+            className="p-2 rounded-full text-[#8696a0] hover:text-[#e9edef] cursor-pointer shrink-0"
             title="Emoji & Stickers"
           >
-            <Smiley size={20} />
+            <Smiley size={22} />
           </button>
           <button
             type="button"
@@ -1144,10 +1168,10 @@ export function ChatRoomView({
               setAttachOpen((v) => !v);
               setEmojiOpen(false);
             }}
-            className="p-2 rounded-xl text-zinc-400 hover:text-white cursor-pointer shrink-0"
+            className="p-2 rounded-full text-[#8696a0] hover:text-[#e9edef] cursor-pointer shrink-0"
             title="Attach"
           >
-            <Paperclip size={20} />
+            <Paperclip size={22} />
           </button>
           <input
             type="text"
@@ -1162,35 +1186,35 @@ export function ChatRoomView({
             placeholder={
               recordingVoice
                 ? `Recording voice... ${formatDuration(voiceSec)}`
-                : 'Message (*bold*, _italic_, @mention)...'
+                : 'Type a message'
             }
-            className="flex-1 min-w-0 min-h-[42px] rounded-xl bg-white/[0.04] border border-white/[0.08] px-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/60"
+            className="flex-1 min-w-0 min-h-[42px] rounded-lg bg-[#2a3942] px-3.5 text-sm text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none"
           />
           {draft.trim() ? (
             <button
               type="button"
               onClick={handleSend}
-              className="min-h-[42px] min-w-[42px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 flex items-center justify-center shrink-0 cursor-pointer"
+              className="min-h-[42px] min-w-[42px] rounded-full bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <PaperPlaneRight size={18} weight="fill" />
+              <PaperPlaneRight size={19} weight="fill" />
             </button>
           ) : (
             <button
               type="button"
               onClick={toggleVoiceRecord}
-              className={`min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
+              className={`min-h-[42px] min-w-[42px] rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
                 recordingVoice
                   ? 'bg-rose-500 text-white'
-                  : 'bg-white/[0.06] text-zinc-300 hover:text-white'
+                  : 'bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21]'
               }`}
               title="Voice Note"
             >
-              {recordingVoice ? <Stop size={18} weight="fill" /> : <Microphone size={18} />}
+              {recordingVoice ? <Stop size={19} weight="fill" /> : <Microphone size={19} weight="fill" />}
             </button>
           )}
         </div>
       ) : (
-        <div className="p-3 bg-[#0E1016] border-t border-white/[0.08] text-center text-xs text-zinc-400">
+        <div className="p-3 bg-[#202c33] border-t border-[#222d34] text-center text-xs text-[#8696a0]">
           Only admins can send messages in this space.
         </div>
       )}
@@ -1673,7 +1697,7 @@ export function ChatRoomView({
           onClick={() => setInfoOpen(false)}
         >
           <div
-            className="w-full max-w-sm h-full bg-[#12141B] border-l border-white/[0.1] p-4 flex flex-col gap-3 overflow-y-auto"
+            className="w-full max-w-sm h-full bg-[#111b21] border-l border-[#222d34] p-4 flex flex-col gap-3 overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

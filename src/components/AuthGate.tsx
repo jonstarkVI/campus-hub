@@ -115,25 +115,25 @@ export function AuthGate({
   const genderHostelLabel = gender === 'male' ? "Men's" : "Women's";
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#09090B] text-zinc-100 flex flex-col items-center justify-center px-4 py-8 overflow-x-clip">
+    <div className="min-h-[100dvh] w-full bg-[#111b21] text-[#e9edef] flex flex-col items-center justify-center px-4 py-8 overflow-x-clip">
       <div className="w-full max-w-md animate-fade-slide-up">
         {/* Brand Header */}
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-11 w-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+          <div className="h-11 w-11 rounded-2xl bg-[#00a884]/20 border border-[#00a884]/40 flex items-center justify-center text-[#00a884] shrink-0">
             <Sparkle size={22} weight="fill" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">Campus Hub</h1>
-            <p className="text-xs text-zinc-400">
+            <h1 className="text-xl font-bold tracking-tight text-[#e9edef]">Campus Hub</h1>
+            <p className="text-xs text-[#8696a0]">
               Verified university spaces, channels &amp; campus life
             </p>
           </div>
         </div>
 
-        {/* Main Bento Card */}
-        <div className="bento-card rounded-2xl p-5 sm:p-6 shadow-2xl">
+        {/* Main Card */}
+        <div className="bg-[#202c33] border border-[#222d34] rounded-2xl p-5 sm:p-6 shadow-2xl">
           {/* Segmented Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06] mb-5">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#111b21] border border-[#222d34] mb-5">
             <button
               type="button"
               onClick={() => {
@@ -142,8 +142,8 @@ export function AuthGate({
               }}
               className={`min-h-[44px] rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer ${
                 tab === 'login'
-                  ? 'bg-emerald-500 text-zinc-950 shadow-sm'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#00a884] text-[#111b21] shadow-sm'
+                  : 'text-[#8696a0] hover:text-[#e9edef]'
               }`}
             >
               <SignIn size={18} weight={tab === 'login' ? 'fill' : 'regular'} />
@@ -157,8 +157,8 @@ export function AuthGate({
               }}
               className={`min-h-[44px] rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer ${
                 tab === 'signup'
-                  ? 'bg-emerald-500 text-zinc-950 shadow-sm'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#00a884] text-[#111b21] shadow-sm'
+                  : 'text-[#8696a0] hover:text-[#e9edef]'
               }`}
             >
               <UserPlus size={18} weight={tab === 'signup' ? 'fill' : 'regular'} />
