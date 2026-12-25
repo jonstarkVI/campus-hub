@@ -743,6 +743,7 @@ export function App() {
           users={store.users}
           departments={store.departments}
           hostelBlocks={store.hostelBlocks}
+          visibleFolders={visibleFolders}
           visibleGroups={visibleGroups}
           dms={store.dms}
           messagesByRoom={store.messagesByRoom}
@@ -792,6 +793,7 @@ export function App() {
         users={store.users}
         departments={store.departments}
         hostelBlocks={store.hostelBlocks}
+        visibleFolders={visibleFolders}
         visibleGroups={visibleGroups}
         dms={store.dms}
         messagesByRoom={store.messagesByRoom}
