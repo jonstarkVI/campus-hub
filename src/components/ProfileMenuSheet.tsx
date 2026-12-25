@@ -194,7 +194,7 @@ export function ProfileMenuSheet({
             className="w-full min-h-[42px] px-3 rounded-xl hover:bg-amber-500/10 text-amber-300 flex items-center gap-2.5 cursor-pointer"
           >
             <ArrowCounterClockwise size={16} />
-            Reset Workspace
+            Reset Demo Data
           </button>
 
           <button

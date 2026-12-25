@@ -4,6 +4,7 @@ import {
   ChatCircleText,
   ChatsCircle,
   Copy,
+  DotsThreeVertical,
   EnvelopeSimple,
   Folder as FolderIcon,
   MagnifyingGlass,
@@ -269,7 +270,7 @@ export function App() {
     setStore(clean);
     setMainView({ type: 'empty' });
     setMobilePaneOpen(false);
-    showToast('Workspace reset to clean slate');
+    showToast('Demo data reset to default');
   }
 
   function handleTogglePin(targetKey: string, label: string) {
@@ -881,25 +882,25 @@ export function App() {
           <div className="flex-1 h-full min-h-0 animate-slide-in-right">{renderMainPane()}</div>
         ) : (
           <>
-            {/* Mobile Top Bar */}
-            <header className="h-14 px-4 bg-[#111b21] border-b border-[#222d34] flex items-center justify-between shrink-0">
-              <h1 className="text-xl font-bold text-[#e9edef] tracking-tight">{mobileTitle}</h1>
-              <div className="flex items-center gap-1">
+            {/* Mobile Top Bar (removed duplicate search icon) */}
+            <header className="h-14 px-4 bg-[#0B141A] flex items-center justify-between shrink-0">
+              <h1 className="text-[22px] font-bold text-[#E9EDEF] tracking-tight">{mobileTitle}</h1>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setSearchOpen(true)}
-                  className="h-10 w-10 rounded-full hover:bg-[#202c33] text-[#8696a0] flex items-center justify-center cursor-pointer"
-                  aria-label="Search"
+                  onClick={() => setProfileOpen(true)}
+                  className="h-8 w-8 rounded-full bg-[#005C4B] border border-[#21C063]/40 text-xs font-bold text-[#E9EDEF] flex items-center justify-center cursor-pointer"
+                  aria-label="Open profile menu"
                 >
-                  <MagnifyingGlass size={20} />
+                  {user.name.slice(0, 1).toUpperCase()}
                 </button>
                 <button
                   type="button"
                   onClick={() => setProfileOpen(true)}
-                  className="h-8 w-8 rounded-full bg-[#005c4b] border border-[#00a884]/40 text-xs font-bold text-[#e9edef] flex items-center justify-center cursor-pointer"
-                  aria-label="Open profile menu"
+                  className="h-9 w-9 rounded-full hover:bg-[#202C33] text-[#E9EDEF] flex items-center justify-center cursor-pointer"
+                  aria-label="More options"
                 >
-                  {user.name.slice(0, 1).toUpperCase()}
+                  <DotsThreeVertical size={20} weight="bold" />
                 </button>
               </div>
             </header>
@@ -995,7 +996,7 @@ export function App() {
               )}
             </div>
 
-            {/* Mobile FAB (#00a884, 56x56px, rounded-2xl) */}
+            {/* Mobile FAB (#21C063, 56x56px, rounded-2xl) */}
             {!insideMobileChat && (
               <button
                 type="button"
@@ -1008,7 +1009,7 @@ export function App() {
                   }
                 }}
                 aria-label="New action"
-                className="fixed right-4 bottom-20 z-30 h-14 w-14 rounded-2xl bg-[#00a884] hover:bg-[#06cf9c] active:scale-95 text-[#111b21] shadow-xl flex items-center justify-center transition cursor-pointer"
+                className="fixed right-4 bottom-20 z-30 w-14 h-14 rounded-2xl bg-[#21C063] hover:bg-[#25D366] active:scale-95 text-[#0B141A] shadow-lg shadow-black/40 flex items-center justify-center transition cursor-pointer"
               >
                 {isAdmin && (shellTab === 'chats' || shellTab === 'spaces' || shellTab === 'manage') ? (
                   <Plus size={24} weight="bold" />
@@ -1021,7 +1022,7 @@ export function App() {
             {/* Mobile Bottom Navigation Bar */}
             {!insideMobileChat && (
               <nav
-                className={`h-16 bg-[#111b21] border-t border-[#222d34] px-2 grid ${
+                className={`h-[68px] bg-[#0B141A] border-t border-[#222D34]/80 px-2 grid ${
                   isAdmin ? 'grid-cols-4' : 'grid-cols-3'
                 } items-center shrink-0 z-20`}
               >
@@ -1051,23 +1052,23 @@ export function App() {
                       key={key}
                       type="button"
                       onClick={() => handleSelectShellSection(key)}
-                      className="flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                      className="flex flex-col items-center justify-center gap-1 cursor-pointer"
                     >
                       <span
-                        className={`relative px-4 py-1 rounded-full transition ${
-                          active ? 'bg-[#00a884]/20 text-[#00a884]' : 'text-[#8696a0]'
+                        className={`relative w-16 h-8 rounded-full flex items-center justify-center transition ${
+                          active ? 'bg-[#103529] text-[#21C063]' : 'text-[#8696A0]'
                         }`}
                       >
-                        <Icon size={20} weight={active ? 'fill' : 'regular'} />
-                        {badge !== undefined && badge > 0 && (
-                          <span className="absolute -top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#00a884] text-[#111b21] text-[9px] font-bold flex items-center justify-center">
+                        <Icon size={21} weight={active ? 'fill' : 'regular'} />
+                        {badge > 0 && (
+                          <span className="absolute -top-0.5 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold flex items-center justify-center tabular-nums">
                             {badge}
                           </span>
                         )}
                       </span>
                       <span
-                        className={`text-[10px] font-semibold ${
-                          active ? 'text-[#e9edef]' : 'text-[#8696a0]'
+                        className={`text-[12px] ${
+                          active ? 'font-bold text-[#E9EDEF]' : 'font-medium text-[#8696A0]'
                         }`}
                       >
                         {label}

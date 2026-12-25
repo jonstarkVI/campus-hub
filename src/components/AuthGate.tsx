@@ -18,7 +18,7 @@ import type {
   ResidenceType,
   User,
 } from '../types/campus';
-import { BUILT_IN_ADMINS, type StudentSignupPayload } from '../store/campusStore';
+import { BUILT_IN_ADMINS, DEMO_STUDENTS, type StudentSignupPayload } from '../store/campusStore';
 
 interface AuthGateProps {
   departments: Department[];
@@ -246,20 +246,34 @@ export function AuthGate({
 
               {registeredStudents.length > 0 && (
                 <div className="pt-2 border-t border-white/[0.06]">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-                    Signed-Up Students
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8696A0] mb-2">
+                    Demo Student Quick-Fill (Student@1234)
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {registeredStudents.map((stu) => (
-                      <button
-                        key={stu.id}
-                        type="button"
-                        onClick={() => handleQuickFill(stu)}
-                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-zinc-300 transition cursor-pointer"
-                      >
-                        {stu.name}
-                      </button>
-                    ))}
+                    {registeredStudents.map((stu) => {
+                      const isDemo = DEMO_STUDENTS.some((d) => d.id === stu.id);
+                      const dept = stu.departmentId
+                        ? departments.find((d) => d.id === stu.departmentId)?.name
+                        : undefined;
+                      const blk = stu.hostelBlockId
+                        ? hostelBlocks.find((b) => b.id === stu.hostelBlockId)
+                        : undefined;
+                      const tag = isDemo
+                        ? `${stu.name} · ${dept ?? ''} Yr${stu.year ?? ''} · ${
+                            blk ? `${blk.hostelType === 'mens' ? "M" : "W"} ${blk.name.replace('Block ', '')}` : 'DS'
+                          }`
+                        : stu.name;
+                      return (
+                        <button
+                          key={stu.id}
+                          type="button"
+                          onClick={() => handleQuickFill(stu)}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#111B21] hover:bg-[#103529] border border-[#222D34] hover:border-[#21C063]/40 text-xs text-[#E9EDEF] transition cursor-pointer"
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

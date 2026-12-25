@@ -22,69 +22,30 @@ import type {
   VisibilityConfig,
 } from '../types/campus';
 
+import {
+  BUILT_IN_ADMINS,
+  DATA_SCHEMA_VERSION,
+  DEMO_STUDENTS,
+  createDemoSeedState,
+} from './demoSeed';
+
+export { BUILT_IN_ADMINS, DATA_SCHEMA_VERSION, DEMO_STUDENTS };
+
 const STORAGE_KEY = 'campus_hub_workspace_v1';
 const CURRENT_USER_KEY = 'campus_hub_current_user_id_v1';
-
-export const BUILT_IN_ADMINS: User[] = [
-  {
-    id: 'admin-community-lead',
-    name: 'Community Lead',
-    email: 'admin@university.edu',
-    password: 'Admin@1234',
-    role: 'admin',
-    adminTitle: 'Community Lead',
-    departmentId: null,
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'admin-academics',
-    name: 'Academic Admin',
-    email: 'academics.admin@university.edu',
-    password: 'Admin@1234',
-    role: 'admin',
-    adminTitle: 'Academic Admin',
-    departmentId: null,
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'admin-placements',
-    name: 'Placements Admin',
-    email: 'placements.admin@university.edu',
-    password: 'Admin@1234',
-    role: 'admin',
-    adminTitle: 'Placements Admin',
-    departmentId: null,
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-];
+const SCHEMA_KEY = 'campus_hub_schema_version_v1';
 
 export function createCleanSlateState(): CampusStoreState {
-  return {
-    users: [...BUILT_IN_ADMINS],
-    currentUser: null,
-    departments: [],
-    hostelBlocks: [],
-    folders: [],
-    groups: [],
-    messagesByRoom: {},
-    dms: [],
-    queries: [],
-    moderationQueue: [],
-    bannedUsers: [],
-    joinRequests: [],
-    auditLogs: [],
-    pinsByUser: {},
-    recentlyViewedByUser: {},
-    visitCountsByUser: {},
-    privacyByUser: {},
-    roomPrefsByUser: {},
-  };
+  return createDemoSeedState();
 }
 
 function ensureBuiltInAdmins(users: User[]): User[] {
   const map = new Map<string, User>();
   for (const admin of BUILT_IN_ADMINS) {
     map.set(admin.email.toLowerCase(), admin);
+  }
+  for (const stu of DEMO_STUDENTS) {
+    map.set(stu.email.toLowerCase(), stu);
   }
   for (const user of users) {
     const key = user.email.toLowerCase();
@@ -96,12 +57,13 @@ function ensureBuiltInAdmins(users: User[]): User[] {
 }
 
 export function loadStoreState(): CampusStoreState {
-  const base = createCleanSlateState();
+  const base = createDemoSeedState();
   try {
+    const currentSchema = localStorage.getItem(SCHEMA_KEY);
     const raw = localStorage.getItem(STORAGE_KEY);
     const savedUserId = localStorage.getItem(CURRENT_USER_KEY);
 
-    if (!raw) {
+    if (!raw || currentSchema !== DATA_SCHEMA_VERSION) {
       saveStoreState(base);
       return base;
     }
@@ -157,6 +119,7 @@ export function loadStoreState(): CampusStoreState {
 export function saveStoreState(state: CampusStoreState): void {
   const { currentUser, ...persisted } = state;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+  localStorage.setItem(SCHEMA_KEY, DATA_SCHEMA_VERSION);
   if (currentUser) {
     localStorage.setItem(CURRENT_USER_KEY, currentUser.id);
   } else {

@@ -17,10 +17,9 @@ import {
   Plus,
   PushPin,
   Trash,
-  UserCircle,
-  UsersThree,
   X,
 } from '@phosphor-icons/react';
+import { getDeterministicAvatarClass, getInitials } from '../utils/avatar';
 import type {
   Department,
   DeptSection,
@@ -180,7 +179,7 @@ export function ChatListPane({
           : `${last.senderId === currentUser.id ? 'You: ' : `${last.senderName}: `}${
               last.text || (last.attachment ? `[${last.attachment.type}]` : '')
             }`
-        : g.description || `${g.kind ?? 'chat'} · No messages yet`;
+        : g.description || 'No messages yet';
       const ts = last?.createdAt ?? g.createdAt;
       map.set(g.id, {
         roomId: g.id,
@@ -270,16 +269,9 @@ export function ChatListPane({
 
   function renderChatRow(row: UnifiedChatRow, indented = false) {
     const active = activeRoomId === row.roomId;
-    const AvatarIcon =
-      row.kind === 'dm'
-        ? UserCircle
-        : row.scope === 'hostel'
-          ? Bed
-          : row.scope === 'universal'
-            ? Globe
-            : row.scope === 'department'
-              ? Buildings
-              : UsersThree;
+    const ScopeBadgeIcon =
+      row.scope === 'hostel' ? Bed : row.scope === 'universal' ? Globe : Buildings;
+    const avatarStyle = getDeterministicAvatarClass(row.roomId + row.title);
 
     return (
       <div
@@ -324,51 +316,49 @@ export function ChatListPane({
             else if (row.dm) onSelectDm(row.dm);
           }
         }}
-        className={`group w-full h-[68px] ${
-          indented ? 'pl-8' : 'pl-3'
-        } pr-3 flex items-center gap-3 text-left transition cursor-pointer select-none ${
-          active ? 'bg-[#2a3942]' : 'hover:bg-[#202c33]'
+        className={`group w-full min-h-[72px] py-3 ${
+          indented ? 'pl-9' : 'pl-4'
+        } pr-4 flex items-center gap-3.5 text-left transition cursor-pointer select-none ${
+          active ? 'bg-[#2A3942]' : 'hover:bg-[#202C33]/70 active:bg-[#202C33]'
         }`}
       >
+        {/* 48x48 Distinct Deterministic Circular Avatar */}
         <div className="relative shrink-0">
           <div
-            className={`h-11 w-11 rounded-full flex items-center justify-center ${
-              row.kind === 'dm'
-                ? 'bg-[#2a3942] text-[#e9edef] font-semibold text-sm'
-                : row.scope === 'hostel'
-                  ? 'bg-amber-500/20 text-amber-300'
-                  : row.scope === 'universal'
-                    ? 'bg-[#00a884]/20 text-[#00a884]'
-                    : 'bg-blue-500/20 text-blue-300'
-            }`}
+            className={`h-12 w-12 rounded-full border flex items-center justify-center font-semibold text-[15px] tracking-tight ${avatarStyle}`}
           >
-            {row.kind === 'dm' ? (
-              row.title.slice(0, 1).toUpperCase()
-            ) : (
-              <AvatarIcon size={21} weight="fill" />
-            )}
+            {getInitials(row.title)}
           </div>
           {row.kind === 'dm' && row.isOnline && (
-            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#00a884] ring-2 ring-[#111b21]" />
+            <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#21C063] ring-2 ring-[#0B141A] md:ring-[#111B21]" />
+          )}
+          {row.kind === 'group' && row.scope && (
+            <span
+              className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-[#202C33] ring-2 ring-[#0B141A] md:ring-[#111B21] flex items-center justify-center text-[#8696A0]"
+              title={row.scope}
+            >
+              <ScopeBadgeIcon size={9} weight="fill" />
+            </span>
           )}
         </div>
 
-        <div className="flex-1 min-w-0 h-full flex flex-col justify-center border-b border-[#222d34]/70">
+        {/* Borderless modern content column */}
+        <div className="flex-1 min-w-0 flex flex-col justify-center">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[15px] font-medium text-[#e9edef] truncate">
+              <span className="text-[16px] font-medium text-[#E9EDEF] truncate leading-snug">
                 {row.title}
               </span>
               {row.scopeBadge && (
-                <span className="px-1.5 py-0.5 rounded bg-[#202c33] border border-[#222d34] text-[9px] font-medium text-[#8696a0] shrink-0 tabular-nums">
+                <span className="px-1.5 py-0.5 rounded bg-[#202C33] text-[9px] font-medium text-[#8696A0] shrink-0 tabular-nums">
                   {row.scopeBadge}
                 </span>
               )}
-              {row.isLocked && <LockKey size={12} className="text-[#8696a0] shrink-0" />}
+              {row.isLocked && <LockKey size={12} className="text-[#8696A0] shrink-0" />}
             </div>
             <span
-              className={`text-[11px] tabular-nums shrink-0 ${
-                row.isUnread ? 'text-[#00a884] font-semibold' : 'text-[#8696a0]'
+              className={`text-[12px] tabular-nums shrink-0 ${
+                row.isUnread ? 'text-[#21C063] font-semibold' : 'text-[#8696A0]'
               }`}
             >
               {row.timestamp}
@@ -376,32 +366,38 @@ export function ChatListPane({
           </div>
 
           <div className="flex items-center justify-between gap-2 mt-0.5">
-            <span className="text-[12.5px] text-[#8696a0] truncate flex items-center gap-1 min-w-0">
+            <span className="text-[14px] text-[#8696A0] truncate flex items-center gap-1 min-w-0">
               {row.draftText ? (
                 <>
-                  <span className="text-[#00a884] font-semibold shrink-0">Draft:</span>
+                  <span className="text-[#21C063] font-semibold shrink-0">Draft:</span>
                   <span className="truncate">{row.draftText}</span>
                 </>
               ) : (
                 <>
                   {row.isLastMine && (
                     <Checks
-                      size={14}
+                      size={15}
                       className={`shrink-0 ${
-                        readReceipts ? 'text-[#53bdeb]' : 'text-[#8696a0]'
+                        readReceipts ? 'text-[#53BDEB]' : 'text-[#8696A0]'
                       }`}
                     />
                   )}
-                  <span className="truncate">{row.subtitle}</span>
+                  <span
+                    className={`truncate ${
+                      row.subtitle === 'No messages yet' ? 'italic text-[#8696A0]/80' : ''
+                    }`}
+                  >
+                    {row.subtitle}
+                  </span>
                 </>
               )}
             </span>
 
-            <div className="flex items-center gap-1 shrink-0">
-              {row.isMuted && <BellSlash size={13} className="text-[#8696a0]" />}
-              {row.isPinned && <PushPin size={13} weight="fill" className="text-[#8696a0]" />}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {row.isMuted && <BellSlash size={14} className="text-[#8696A0]" />}
+              {row.isPinned && <PushPin size={14} weight="fill" className="text-[#8696A0]" />}
               {row.isUnread && (
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#00a884] text-[#111b21] text-[10px] font-bold flex items-center justify-center">
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold flex items-center justify-center tabular-nums">
                   1
                 </span>
               )}
@@ -412,7 +408,7 @@ export function ChatListPane({
                   setContextRow(row);
                 }}
                 aria-label="Chat options"
-                className="hidden md:group-hover:flex h-5 w-5 rounded hover:bg-[#2a3942] items-center justify-center text-[#8696a0] cursor-pointer"
+                className="hidden md:group-hover:flex h-5 w-5 rounded hover:bg-[#2A3942] items-center justify-center text-[#8696A0] cursor-pointer"
               >
                 <CaretDown size={13} />
               </button>
@@ -563,10 +559,10 @@ export function ChatListPane({
     visibleGroups.length + visibleFolders.length + (filter === 'all' ? dmRows.length : 0);
 
   return (
-    <div className="flex flex-col h-full bg-[#111b21]">
+    <div className="flex flex-col h-full bg-[#0B141A] md:bg-[#111B21]">
       {/* Desktop Pane Header */}
-      <div className="hidden md:flex items-center justify-between px-4 h-[60px] shrink-0 bg-[#111b21]">
-        <h2 className="text-[22px] font-bold text-[#e9edef] tracking-tight">
+      <div className="hidden md:flex items-center justify-between px-4 h-[60px] shrink-0 bg-[#111B21]">
+        <h2 className="text-[22px] font-bold text-[#E9EDEF] tracking-tight">
           {mode === 'dms' ? 'DMs' : 'Chats'}
         </h2>
         <div className="flex items-center gap-1">
@@ -575,7 +571,7 @@ export function ChatListPane({
               type="button"
               onClick={onAdminCreate}
               title="Create Group or Folder"
-              className="h-9 w-9 rounded-full hover:bg-[#202c33] text-[#8696a0] hover:text-[#e9edef] flex items-center justify-center cursor-pointer"
+              className="h-9 w-9 rounded-full hover:bg-[#202C33] text-[#8696A0] hover:text-[#E9EDEF] flex items-center justify-center cursor-pointer"
             >
               <Plus size={20} weight="bold" />
             </button>
@@ -584,7 +580,7 @@ export function ChatListPane({
               type="button"
               onClick={onNewMessage}
               title="New Message"
-              className="h-9 w-9 rounded-full hover:bg-[#202c33] text-[#8696a0] hover:text-[#e9edef] flex items-center justify-center cursor-pointer"
+              className="h-9 w-9 rounded-full hover:bg-[#202C33] text-[#8696A0] hover:text-[#E9EDEF] flex items-center justify-center cursor-pointer"
             >
               <NotePencil size={20} />
             </button>
@@ -592,25 +588,25 @@ export function ChatListPane({
         </div>
       </div>
 
-      {/* Rounded Search Pill */}
-      <div className="px-3 pt-2 pb-2 shrink-0">
+      {/* Full-Width Rounded Search Pill */}
+      <div className="px-4 pt-1 pb-2.5 shrink-0">
         <div className="relative flex items-center">
           <MagnifyingGlass
-            size={16}
-            className="absolute left-3.5 text-[#8696a0] pointer-events-none"
+            size={17}
+            className="absolute left-4 text-[#8696A0] pointer-events-none"
           />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={mode === 'dms' ? 'Search direct messages...' : 'Search or start new chat'}
-            className="w-full h-9 rounded-lg bg-[#202c33] pl-10 pr-3 text-sm text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#00a884]/60"
+            placeholder={mode === 'dms' ? 'Search direct messages...' : 'Search chats, groups, or files'}
+            className="w-full h-11 rounded-full bg-[#202C33] pl-11 pr-4 text-[15px] text-[#E9EDEF] placeholder:text-[#8696A0] focus:outline-none focus:ring-1 focus:ring-[#21C063]/60"
           />
         </div>
       </div>
 
       {/* Filter Pills */}
-      <div className="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto shrink-0 border-b border-[#222d34]">
+      <div className="px-4 pb-3 flex items-center gap-2 overflow-x-auto shrink-0">
         {filterOptions.map((opt) => {
           const active = filter === opt.key;
           return (
@@ -618,10 +614,10 @@ export function ChatListPane({
               key={opt.key}
               type="button"
               onClick={() => setFilter(opt.key)}
-              className={`px-3 py-1 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
+              className={`h-8 px-3.5 rounded-full text-[13px] font-medium shrink-0 transition cursor-pointer ${
                 active
-                  ? 'bg-[#00a884]/20 text-[#00a884]'
-                  : 'bg-[#202c33] text-[#8696a0] hover:text-[#e9edef]'
+                  ? 'bg-[#103529] text-[#D9FDD3]'
+                  : 'bg-[#202C33] text-[#8696A0] hover:text-[#E9EDEF]'
               }`}
             >
               {opt.label}
@@ -630,8 +626,8 @@ export function ChatListPane({
         })}
       </div>
 
-      {/* Scrollable Chat List (pb-24 keeps bottom-right FAB clear of last row) */}
-      <div className="flex-1 overflow-y-auto pb-24">
+      {/* Scrollable Chat List (pb-28 keeps bottom-right FAB completely clear of last row) */}
+      <div className="flex-1 overflow-y-auto pb-28">
         {mode === 'dms' && (
           <button
             type="button"

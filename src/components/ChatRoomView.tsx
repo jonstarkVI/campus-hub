@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUp,
   CalendarBlank,
+  Camera,
   Check,
   Checks,
   Copy,
@@ -52,6 +53,7 @@ import {
   extractUrls,
   renderFormattedChatText,
 } from '../utils/chatFormat';
+import { getDeterministicAvatarClass, getInitials } from '../utils/avatar';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const STICKERS = ['🔥', '🚀', '💯', '🎉', '🙌', '😎', '🤝', '✨'];
@@ -488,34 +490,36 @@ export function ChatRoomView({
       className={`relative flex flex-col h-full w-full overflow-hidden ${activeWallpaperClass}`}
     >
       {/* Header */}
-      <header className="px-3 h-[60px] bg-[#202c33] border-b border-[#222d34] flex items-center justify-between gap-2 shrink-0 z-10">
+      <header className="px-3 h-[60px] bg-[#0B141A] md:bg-[#202C33] border-b border-[#222D34] flex items-center justify-between gap-2 shrink-0 z-10">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="md:hidden p-2 rounded-full hover:bg-[#2a3942] text-[#e9edef] shrink-0 cursor-pointer"
+            className="md:hidden p-2 rounded-full hover:bg-[#2A3942] text-[#E9EDEF] shrink-0 cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft size={18} />
+            <ArrowLeft size={20} />
           </button>
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
             className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
           >
-            <div className="h-10 w-10 rounded-full bg-[#2a3942] text-[#00a884] font-bold text-sm flex items-center justify-center shrink-0">
-              {title.slice(0, 1).toUpperCase()}
+            <div
+              className={`h-10 w-10 rounded-full border font-semibold text-sm flex items-center justify-center shrink-0 ${getDeterministicAvatarClass(roomId + title)}`}
+            >
+              {getInitials(title)}
             </div>
             <div className="min-w-0">
-              <div className="text-[15px] font-semibold text-[#e9edef] truncate flex items-center gap-1.5">
+              <div className="text-[15.5px] font-semibold text-[#E9EDEF] truncate flex items-center gap-1.5">
                 {title}
                 {currentUser.role === 'admin' && isGroup && group?.visibility.mode !== 'universal' && (
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#00a884]/20 text-[#00a884] uppercase shrink-0">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#103529] text-[#21C063] uppercase shrink-0">
                     Admin View
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-[#8696a0] truncate">
+              <div className="text-[12px] text-[#8696A0] truncate">
                 {subtitle ?? (isGroup ? 'tap for info' : 'online')}
               </div>
             </div>
@@ -759,10 +763,10 @@ export function ChatRoomView({
                         setSelectedMsg(m);
                       }
                     }}
-                    className={`max-w-[85%] rounded-lg px-3 py-1.5 text-[13.5px] space-y-1 shadow-sm cursor-pointer ${
+                    className={`max-w-[85%] rounded-[14px] px-3 py-1.5 text-[14px] leading-snug shadow-sm cursor-pointer ${
                       mine
-                        ? `bg-[#005c4b] text-[#e9edef] ${isFirstInRun ? 'wa-tail-out' : ''}`
-                        : `bg-[#202c33] text-[#e9edef] ${isFirstInRun ? 'wa-tail-in' : ''}`
+                        ? `bg-[#005C4B] text-[#E9EDEF] ${isFirstInRun ? 'wa-tail-out' : ''}`
+                        : `bg-[#202C33] text-[#E9EDEF] ${isFirstInRun ? 'wa-tail-in' : ''}`
                     }`}
                   >
                     {m.forwarded && (
@@ -1148,73 +1152,93 @@ export function ChatRoomView({
         onChange={handlePickDocument}
       />
 
-      {/* Composer */}
+      {/* Floating Pill Composer (Mobile) / Bar Composer (Desktop) */}
       {canSend ? (
-        <div className="px-2.5 py-2 bg-[#202c33] border-t border-[#222d34] flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setEmojiOpen((v) => !v);
-              setAttachOpen(false);
-            }}
-            className="p-2 rounded-full text-[#8696a0] hover:text-[#e9edef] cursor-pointer shrink-0"
-            title="Emoji & Stickers"
-          >
-            <Smiley size={22} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAttachOpen((v) => !v);
-              setEmojiOpen(false);
-            }}
-            className="p-2 rounded-full text-[#8696a0] hover:text-[#e9edef] cursor-pointer shrink-0"
-            title="Attach"
-          >
-            <Paperclip size={22} />
-          </button>
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
+        <div className="px-2 py-2 bg-transparent md:bg-[#202C33] md:border-t md:border-[#222D34] flex items-end gap-2 shrink-0">
+          {/* Pill container */}
+          <div className="flex-1 min-w-0 min-h-[48px] rounded-full md:rounded-lg bg-[#202C33] md:bg-[#2A3942] px-1.5 md:px-2 flex items-center gap-0.5 shadow-md md:shadow-none">
+            <button
+              type="button"
+              onClick={() => {
+                setEmojiOpen((v) => !v);
+                setAttachOpen(false);
+              }}
+              className="p-2 rounded-full text-[#8696A0] hover:text-[#E9EDEF] cursor-pointer shrink-0"
+              title="Emoji & Stickers"
+            >
+              <Smiley size={22} />
+            </button>
+            <input
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder={
+                recordingVoice
+                  ? `Recording... ${formatDuration(voiceSec)}`
+                  : 'Message'
               }
-            }}
-            placeholder={
-              recordingVoice
-                ? `Recording voice... ${formatDuration(voiceSec)}`
-                : 'Type a message'
-            }
-            className="flex-1 min-w-0 min-h-[42px] rounded-lg bg-[#2a3942] px-3.5 text-sm text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none"
-          />
+              className="flex-1 min-w-0 min-h-[42px] bg-transparent px-1.5 text-[16px] text-[#E9EDEF] placeholder:text-[#8696A0] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setAttachOpen((v) => !v);
+                setEmojiOpen(false);
+              }}
+              className="p-2 rounded-full text-[#8696A0] hover:text-[#E9EDEF] cursor-pointer shrink-0"
+              title="Attach"
+            >
+              <Paperclip size={21} />
+            </button>
+            {!draft.trim() && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="p-2 rounded-full text-[#8696A0] hover:text-[#E9EDEF] cursor-pointer shrink-0"
+                title="Camera / Photo"
+              >
+                <Camera size={21} />
+              </button>
+            )}
+          </div>
+
+          {/* Detached circular #21C063 Mic / Send button */}
           {draft.trim() ? (
             <button
               type="button"
               onClick={handleSend}
-              className="min-h-[42px] min-w-[42px] rounded-full bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Send message"
+              className="h-12 w-12 rounded-full bg-[#21C063] hover:bg-[#25D366] active:scale-95 text-[#0B141A] flex items-center justify-center shrink-0 shadow-md transition cursor-pointer"
             >
-              <PaperPlaneRight size={19} weight="fill" />
+              <PaperPlaneRight size={20} weight="fill" />
             </button>
           ) : (
             <button
               type="button"
               onClick={toggleVoiceRecord}
-              className={`min-h-[42px] min-w-[42px] rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+              aria-label="Voice note"
+              className={`h-12 w-12 rounded-full flex items-center justify-center shrink-0 shadow-md transition cursor-pointer active:scale-95 ${
                 recordingVoice
                   ? 'bg-rose-500 text-white'
-                  : 'bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21]'
+                  : 'bg-[#21C063] hover:bg-[#25D366] text-[#0B141A]'
               }`}
-              title="Voice Note"
             >
-              {recordingVoice ? <Stop size={19} weight="fill" /> : <Microphone size={19} weight="fill" />}
+              {recordingVoice ? (
+                <Stop size={20} weight="fill" />
+              ) : (
+                <Microphone size={21} weight="fill" />
+              )}
             </button>
           )}
         </div>
       ) : (
-        <div className="p-3 bg-[#202c33] border-t border-[#222d34] text-center text-xs text-[#8696a0]">
+        <div className="p-3 bg-[#202C33] border-t border-[#222D34] text-center text-xs text-[#8696A0]">
           Only admins can send messages in this space.
         </div>
       )}
