@@ -23,14 +23,12 @@ import {
   Paperclip,
   PaperPlaneRight,
   PencilSimple,
-  Phone,
   Play,
   Plus,
   Prohibit,
   PushPin,
   ShareFat,
   Smiley,
-  SpeakerHigh,
   Star,
   Stop,
   Trash,
@@ -209,11 +207,6 @@ export function ChatRoomView({
   const [voiceSpeed, setVoiceSpeed] = useState<Record<string, number>>({});
   const mediaRecRef = useRef<MediaRecorder | null>(null);
 
-  // Simulated Call
-  const [callMode, setCallMode] = useState<'audio' | 'video' | null>(null);
-  const [callSeconds, setCallSeconds] = useState(0);
-  const [callMuted, setCallMuted] = useState(false);
-
   // Chat lock PIN gate
   const lockPin = roomPrefs.lockPin ?? dmThread?.lockPin ?? null;
   const [unlocked, setUnlocked] = useState(!lockPin);
@@ -241,16 +234,6 @@ export function ChatRoomView({
     }, 300);
     return () => window.clearTimeout(t);
   }, [draft, roomPrefs.draft]);
-
-  // Call timer
-  useEffect(() => {
-    if (!callMode) {
-      setCallSeconds(0);
-      return;
-    }
-    const i = window.setInterval(() => setCallSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(i);
-  }, [callMode]);
 
   // Voice timer
   useEffect(() => {
@@ -527,22 +510,6 @@ export function ChatRoomView({
         </div>
 
         <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setCallMode('video')}
-            className="p-2 rounded-full hover:bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
-            title="Video Call"
-          >
-            <VideoCamera size={19} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCallMode('audio')}
-            className="p-2 rounded-full hover:bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
-            title="Audio Call"
-          >
-            <Phone size={18} />
-          </button>
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
@@ -1667,38 +1634,16 @@ export function ChatRoomView({
               <div className="text-sm font-bold text-white">{senderProfile.name}</div>
               <div className="text-[11px] text-zinc-400">{senderProfile.email}</div>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenDmWithUser(senderProfile.id);
-                  setSenderProfile(null);
-                }}
-                className="p-2 rounded-xl bg-emerald-500/15 text-emerald-300 font-semibold cursor-pointer"
-              >
-                DM
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCallMode('audio');
-                  setSenderProfile(null);
-                }}
-                className="p-2 rounded-xl bg-white/[0.06] text-zinc-200 cursor-pointer"
-              >
-                Audio
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCallMode('video');
-                  setSenderProfile(null);
-                }}
-                className="p-2 rounded-xl bg-white/[0.06] text-zinc-200 cursor-pointer"
-              >
-                Video
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenDmWithUser(senderProfile.id);
+                setSenderProfile(null);
+              }}
+              className="w-full min-h-[40px] rounded-xl bg-[#103529] text-[#21C063] text-xs font-semibold cursor-pointer"
+            >
+              Message (DM)
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -2003,45 +1948,6 @@ export function ChatRoomView({
           onClick={() => setLightboxUrl(null)}
         >
           <img src={lightboxUrl} alt="Preview" className="max-h-[90dvh] max-w-full rounded-xl" />
-        </div>
-      )}
-
-      {/* Simulated Call Overlay */}
-      {callMode && (
-        <div className="fixed inset-0 z-50 bg-[#09090B]/95 backdrop-blur-md flex flex-col items-center justify-center gap-6 p-6">
-          <div className="h-24 w-24 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center text-3xl font-bold text-emerald-300">
-            {title.slice(0, 1).toUpperCase()}
-          </div>
-          <div className="text-center">
-            <div className="text-lg font-bold text-white">{title}</div>
-            <div className="text-xs text-emerald-400 tabular-nums mt-1">
-              {callMode === 'video' ? 'Video Call' : 'Audio Call'} · {formatDuration(callSeconds)}
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setCallMuted((m) => !m)}
-              className={`h-12 w-12 rounded-full flex items-center justify-center cursor-pointer ${
-                callMuted ? 'bg-amber-500 text-zinc-950' : 'bg-white/[0.1] text-white'
-              }`}
-            >
-              <Microphone size={20} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCallMode(null)}
-              className="h-14 w-14 rounded-full bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center cursor-pointer"
-            >
-              <Phone size={24} className="rotate-[135deg]" weight="fill" />
-            </button>
-            <button
-              type="button"
-              className="h-12 w-12 rounded-full bg-white/[0.1] text-white flex items-center justify-center cursor-pointer"
-            >
-              <SpeakerHigh size={20} />
-            </button>
-          </div>
         </div>
       )}
     </div>
